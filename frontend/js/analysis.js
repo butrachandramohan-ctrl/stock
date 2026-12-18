@@ -5,6 +5,7 @@
 let activeAnalysisId = null;
 let analysisPollTimer = null;
 let activeProfile = null;
+let hasActiveDataset = false;
 let confirmedLookbackWindow = null;
 
 const STEP_LABELS = {
@@ -43,6 +44,7 @@ async function syncActiveCompanyFromDataset() {
 
     try {
         const sum = await apiRequest("/dataset/summary");
+        hasActiveDataset = Boolean(sum.has_dataset);
         if (!sum.has_dataset || !sum.has_company_profile || !sum.company_profile) {
             activeProfile = null;
             if (compEl) compEl.textContent = "Not Configured";
@@ -88,13 +90,42 @@ async function syncActiveCompanyFromDataset() {
 }
 
 async function startCompleteAnalysis() {
-    if (!activeProfile) {
-        return;
-    }
     const btn = document.getElementById("startCompleteAnalysisBtn");
     const alertBox = document.getElementById("analysisStartAlert");
-    alertBox.classList.add("d-none");
-    btn.disabled = true;
+    const horizonEl = document.getElementById("analysisHorizon");
+    const retrainEl = document.getElementById("forceRetrainCheck");
+    const refreshEl = document.getElementById("forceRefreshResearchCheck");
+
+    const showValidationError = (msg) => {
+        if (alertBox) {
+            alertBox.className = "alert alert-danger mt-3 mb-0 small";
+            alertBox.textContent = msg;
+            alertBox.classList.remove("d-none");
+        } else {
+            alert(msg);
+        }
+    };
+
+    if (!hasActiveDataset) {
+        showValidationError("Please upload and preprocess a stock CSV dataset before starting Complete Analysis.");
+        return;
+    }
+    if (!activeProfile || !activeProfile.company_name) {
+        showValidationError("Please select and save a Company Information profile before starting Complete Analysis.");
+        return;
+    }
+
+    const forecastHorizon = Number(horizonEl?.value);
+    if (!Number.isInteger(forecastHorizon) || forecastHorizon < 1 || forecastHorizon > 60) {
+        showValidationError("Please select a valid forecast horizon between 1 and 60 trading days.");
+        return;
+    }
+
+    const forceRetrainLstm = Boolean(retrainEl?.checked);
+    const forceRefreshResearch = Boolean(refreshEl?.checked);
+
+    alertBox?.classList.add("d-none");
+    if (btn) btn.disabled = true;
 
     try {
         const res = await apiRequest("/analysis/start", {
@@ -103,22 +134,21 @@ async function startCompleteAnalysis() {
                 company: activeProfile.company_name,
                 company_name: activeProfile.company_name,
                 ticker: activeProfile.ticker,
-                forecast_horizon: Number(document.getElementById("analysisHorizon").value),
+                forecast_horizon: forecastHorizon,
                 model_config: confirmedLookbackWindow ? { lookback_window: confirmedLookbackWindow } : undefined,
-                force_retrain_lstm: document.getElementById("forceRetrainCheck").checked,
-                force_refresh_research: document.getElementById("forceResearchCheck").checked,
+                force_retrain_lstm: forceRetrainLstm,
+                force_refresh_research: forceRefreshResearch,
             }),
         });
         activeAnalysisId = res.analysis_id;
-        document.getElementById("activeAnalysisIdBadge").textContent = `Analysis ID: ${activeAnalysisId}`;
+        const badgeEl = document.getElementById("activeAnalysisIdBadge");
+        if (badgeEl) badgeEl.textContent = `Analysis ID: ${activeAnalysisId}`;
         renderStatus(res.state);
         startPollingStatus();
         loadPreviousRuns();
     } catch (err) {
-        alertBox.className = "alert alert-danger mt-3 mb-0 small";
-        alertBox.textContent = err.message;
-        alertBox.classList.remove("d-none");
-        btn.disabled = false;
+        showValidationError(err.message || "Failed to start Complete Analysis.");
+        if (btn) btn.disabled = false;
     }
 }
 

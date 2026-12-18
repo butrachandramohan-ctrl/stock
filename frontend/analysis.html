@@ -69,15 +69,15 @@
             <div class="fin-card-body">
                 <div class="row g-3 align-items-end">
                     <div class="col-md-3">
-                        <label class="form-label small fw-semibold mb-1">Selected Company</label>
-                        <div class="border rounded px-3 py-2 bg-light">
+                        <span id="selectedCompanyLabel" class="form-label small fw-semibold mb-1 d-block">Selected Company</span>
+                        <div class="border rounded px-3 py-2 bg-light" aria-labelledby="selectedCompanyLabel">
                             <div id="analysisCompanyDisplay" class="fw-semibold text-navy small">Checking...</div>
                             <div id="analysisIndustryDisplay" class="text-muted" style="font-size: 0.76rem;">—</div>
                         </div>
                     </div>
                     <div class="col-md-3">
-                        <label class="form-label small fw-semibold mb-1">Active Dataset</label>
-                        <div class="border rounded px-3 py-2 bg-light">
+                        <span id="activeDatasetLabel" class="form-label small fw-semibold mb-1 d-block">Active Dataset</span>
+                        <div class="border rounded px-3 py-2 bg-light" aria-labelledby="activeDatasetLabel">
                             <div id="analysisDatasetDisplay" class="fw-semibold text-navy small text-truncate">—</div>
                             <div id="analysisDatasetRange" class="text-muted" style="font-size: 0.76rem;">—</div>
                         </div>
