@@ -467,9 +467,9 @@ function renderValidationReport(val) {
 }
 
 async function runPreprocessing() {
-    const method = document.getElementById("missingMethodSelect").value;
-    const removeDuplicates = document.getElementById("removeDuplicatesCheck").checked;
-    const sortAscending = document.getElementById("sortAscendingCheck").checked;
+    const method = document.getElementById("missingMethodSelect")?.value || "ffill";
+    const removeDuplicates = Boolean(document.getElementById("removeDuplicatesCheck")?.checked);
+    const sortAscending = Boolean(document.getElementById("sortAscendingCheck")?.checked ?? true);
     const btn = document.getElementById("runPreprocessBtn");
     const alertBox = document.getElementById("preprocessAlert");
 

@@ -309,6 +309,14 @@ async function initDatasetExplorer() {
         await loadPreviewTable();
     } catch (err) {
         console.error("Failed to initialize dataset explorer:", err);
+        if (emptyState) {
+            emptyState.classList.remove("d-none");
+            const desc = emptyState.querySelector("p");
+            if (desc) {
+                desc.textContent = err?.message || "Unable to load dataset summary. Please verify the backend API is running.";
+            }
+        }
+        content?.classList.add("d-none");
     }
 }
 
@@ -355,7 +363,8 @@ function renderExplorerDetails(summary) {
 
     const dlBtn = document.getElementById("downloadCleanedCsvBtn");
     if (dlBtn) {
-        if (summary.status === "preprocessed") {
+        dlBtn.href = `${AppConfig.apiBase}/dataset/download`;
+        if (summary.status === "preprocessed" || summary.status === "processed") {
             dlBtn.classList.remove("disabled");
         } else {
             dlBtn.classList.add("disabled");
@@ -616,11 +625,6 @@ function renderDashboardFinancialSummary(combined) {
             </div>
         </div>
     `;
-}
-                </div>
-            `;
-        }
-    }
 }
 
 async function loadPreviewTable() {
