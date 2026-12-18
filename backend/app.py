@@ -15,6 +15,7 @@ from flask_cors import CORS
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from config import Config
+from services.analysis_db import init_analysis_db
 from routes.analysis_routes import analysis_bp
 from routes.company_routes import company_bp
 from routes.dataset_routes import dataset_bp
@@ -42,6 +43,13 @@ def create_app(config_class: type[Config] = Config) -> Flask:
     app.config["INTELLIGENCE_FOLDER"].mkdir(parents=True, exist_ok=True)
     app.config["PROFILES_FOLDER"].mkdir(parents=True, exist_ok=True)
     app.config["REPORTS_FOLDER"].mkdir(parents=True, exist_ok=True)
+    if (
+        app.config.get("ANALYSIS_DB_PATH") == Config.ANALYSIS_DB_PATH
+        and app.config.get("PROCESSED_FOLDER") != Config.PROCESSED_FOLDER
+    ):
+        app.config["ANALYSIS_DB_PATH"] = app.config["PROCESSED_FOLDER"] / "analysis_history.db"
+    db_path = Path(app.config.get("ANALYSIS_DB_PATH") or (app.config["PROCESSED_FOLDER"] / "analysis_history.db"))
+    init_analysis_db(db_path)
 
     # Log clear startup warnings for missing optional/external credentials (never log secrets)
     logger = logging.getLogger(__name__)

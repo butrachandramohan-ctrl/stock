@@ -52,6 +52,18 @@ function setActiveAnalysisId(id) {
     if (badgeEl) badgeEl.textContent = activeAnalysisId ? `Analysis ID: ${activeAnalysisId}` : "Analysis ID: —";
 }
 
+function resetStatusDisplay() {
+    renderStatus({
+        analysis_id: "",
+        pipelines: {
+            lstm: { status: "pending", progress_percent: 0, steps: {} },
+            research: { status: "pending", progress_percent: 0, steps: {} },
+            combined: { status: "pending", progress_percent: 0, steps: {} },
+        },
+        reports: {},
+    });
+}
+
 function showAnalysisAlert(type, message) {
     const alertBox = document.getElementById("analysisStartAlert");
     if (!alertBox) return;
@@ -238,6 +250,7 @@ function startPollingStatus() {
             if (status === 404) {
                 stopPollingStatus();
                 setActiveAnalysisId(null);
+                resetStatusDisplay();
                 showAnalysisAlert("warning", `Analysis '${polledId}' was not found on the server.`);
                 const startBtn = document.getElementById("startCompleteAnalysisBtn");
                 if (startBtn) startBtn.disabled = false;
@@ -573,6 +586,7 @@ window.selectRun = async function (analysisId) {
     } catch (err) {
         if (err?.status === 404) {
             setActiveAnalysisId(null);
+            resetStatusDisplay();
             showAnalysisAlert("warning", `Analysis '${analysisId}' was not found on the server.`);
         } else {
             showAnalysisAlert("danger", err?.message || "Failed to load analysis status.");

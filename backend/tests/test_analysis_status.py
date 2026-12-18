@@ -12,6 +12,7 @@ if str(BACKEND_DIR) not in sys.path:
 
 from app import create_app
 from config import Config
+from services.analysis_db import get_analysis_record, upsert_analysis_record
 from services.report_storage import save_analysis_state
 
 
@@ -25,6 +26,7 @@ def client(tmp_path):
         INTELLIGENCE_FOLDER = tmp_path / "intelligence"
         PROFILES_FOLDER = PROCESSED_FOLDER / "profiles"
         REPORTS_FOLDER = tmp_path / "reports"
+        ANALYSIS_DB_PATH = PROCESSED_FOLDER / "analysis_history.db"
         STATE_FILE = PROCESSED_FOLDER / ".dataset_state.json"
 
     app = create_app(TestConfig)
@@ -113,3 +115,46 @@ def test_stale_running_analysis_recovers_after_worker_restart(client):
     assert "server restart" in body["error"].lower()
     assert body["pipelines"]["lstm"]["status"] == "failed"
     assert body["pipelines"]["research"]["status"] == "failed"
+
+
+def test_sqlite_persistence_lookup_and_exact_id_dfea38(client):
+    test_client, cfg = client
+
+    # Exact ID from production report should return 404 when absent
+    missing = test_client.get("/api/analysis/status/20261218T104706_dfea38")
+    assert missing.status_code == 404
+
+    # When persisted in SQLite (even without local report directory), status & list & delete work
+    aid = "20261218T104706_dfea38"
+    upsert_analysis_record(
+        cfg.ANALYSIS_DB_PATH,
+        {
+            "analysis_id": aid,
+            "company": "Lalitha Jewellery",
+            "company_id": "Lalitha_Jewellery",
+            "dataset_id": "ds_001",
+            "overall_status": "completed",
+            "current_stage": "completed",
+            "progress_percent": 100,
+            "created_at": "2026-12-18T10:47:06+00:00",
+            "updated_at": "2026-12-18T10:49:00+00:00",
+            "completed_at": "2026-12-18T10:49:00+00:00",
+            "forecast_horizon": 7,
+            "pipelines": {"lstm": {"status": "completed", "progress_percent": 100}, "research": {"status": "completed", "progress_percent": 100}, "combined": {"status": "completed", "progress_percent": 100}},
+            "reports": {"lstm": {"ready": True}, "research": {"ready": True}, "combined": {"ready": True}},
+        },
+    )
+
+    assert get_analysis_record(cfg.ANALYSIS_DB_PATH, aid) is not None
+    resp = test_client.get(f"/api/analysis/status/{aid}")
+    assert resp.status_code == 200
+    assert resp.get_json()["analysis_id"] == aid
+    assert resp.get_json()["overall_status"] == "completed"
+
+    list_resp = test_client.get("/api/analysis/list")
+    assert aid in [r["analysis_id"] for r in list_resp.get_json()["analyses"]]
+
+    del_resp = test_client.delete(f"/api/analysis/{aid}")
+    assert del_resp.status_code == 200
+    assert get_analysis_record(cfg.ANALYSIS_DB_PATH, aid) is None
+    assert test_client.get(f"/api/analysis/status/{aid}").status_code == 404

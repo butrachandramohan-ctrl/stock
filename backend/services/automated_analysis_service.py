@@ -10,6 +10,7 @@ from typing import Any, Mapping, Optional
 
 import numpy as np
 
+from services.analysis_db import upsert_analysis_record
 from services.cloudinary_service import (
     is_cloudinary_configured,
     upload_chart_bytes,
@@ -54,8 +55,29 @@ from utils.file_utils import load_state, resolve_safe_path, save_state
 
 _analysis_locks: dict[str, threading.Lock] = {}
 _active_runs: set[str] = set()
+_run_db_paths: dict[str, Path] = {}
 _global_lock = threading.Lock()
 _logger = logging.getLogger(__name__)
+
+
+def _resolve_db_path(app_config: Mapping[str, Any]) -> Path:
+    return Path(
+        app_config.get("ANALYSIS_DB_PATH")
+        or (Path(app_config["PROCESSED_FOLDER"]) / "analysis_history.db")
+    )
+
+
+def _persist_state(
+    analysis_dir: Path,
+    state: dict[str, Any],
+    app_config: Optional[Mapping[str, Any]] = None,
+) -> None:
+    """Persist analysis state to both local JSON file and SQLite database."""
+    save_analysis_state(analysis_dir, state)
+    analysis_id = state.get("analysis_id")
+    db_path = _resolve_db_path(app_config) if app_config is not None else _run_db_paths.get(analysis_id or "")
+    if db_path is not None:
+        upsert_analysis_record(db_path, state)
 
 
 def is_analysis_active(analysis_id: str) -> bool:
@@ -178,10 +200,11 @@ def _update_run(
     state: dict[str, Any],
     analysis_id: str,
     current_stage: Optional[str] = None,
+    app_config: Optional[Mapping[str, Any]] = None,
 ) -> None:
     with _get_lock(analysis_id):
         _touch_state(state, current_stage=current_stage)
-        save_analysis_state(analysis_dir, state)
+        _persist_state(analysis_dir, state, app_config)
 
 
 def start_automated_analysis(
@@ -303,8 +326,9 @@ def start_automated_analysis(
     cfg_snapshot = dict(app_config)
     with _global_lock:
         _active_runs.add(analysis_id)
+        _run_db_paths[analysis_id] = _resolve_db_path(cfg_snapshot)
 
-    _update_run(analysis_dir, state, analysis_id, current_stage="initializing")
+    _update_run(analysis_dir, state, analysis_id, current_stage="initializing", app_config=cfg_snapshot)
 
     threading.Thread(
         target=_orchestrate_run,
@@ -369,8 +393,9 @@ def retry_automated_analysis(
     cfg_snapshot = dict(app_config)
     with _global_lock:
         _active_runs.add(analysis_id)
+        _run_db_paths[analysis_id] = _resolve_db_path(cfg_snapshot)
 
-    _update_run(analysis_dir, state, analysis_id, current_stage="retrying")
+    _update_run(analysis_dir, state, analysis_id, current_stage="retrying", app_config=cfg_snapshot)
 
     threading.Thread(
         target=_orchestrate_run,
@@ -443,7 +468,7 @@ def _orchestrate_run(
             ]
             state["error"] = "; ".join(errors) if errors else None
             _touch_state(state, current_stage=stage)
-            save_analysis_state(analysis_dir, state)
+            _persist_state(analysis_dir, state, app_config)
     except Exception as exc:
         _logger.exception("Orchestrator crashed for analysis '%s': %s", analysis_id, exc)
         with _get_lock(analysis_id):
@@ -457,10 +482,11 @@ def _orchestrate_run(
             state["completed_at"] = now_iso
             state["error"] = str(exc)
             _touch_state(state, current_stage="failed")
-            save_analysis_state(analysis_dir, state)
+            _persist_state(analysis_dir, state, app_config)
     finally:
         with _global_lock:
             _active_runs.discard(analysis_id)
+            _run_db_paths.pop(analysis_id, None)
         try:
             import tensorflow as tf
             tf.keras.backend.clear_session()
@@ -476,7 +502,7 @@ def _set_step(analysis_dir: Path, state: dict[str, Any], pipeline_key: str, step
         p["steps"][step_name] = status
         p["progress_percent"] = _calc_progress(p["steps"])
         _touch_state(state, current_stage=f"{pipeline_key}.{step_name}")
-        save_analysis_state(analysis_dir, state)
+        _persist_state(analysis_dir, state)
 
 
 def _run_pipeline_a_lstm(
@@ -697,14 +723,16 @@ def _run_pipeline_a_lstm(
             state["pipelines"]["lstm"]["progress_percent"] = 100
             state["pipelines"]["lstm"]["status"] = "completed"
             state["pipelines"]["lstm"]["completed_at"] = datetime.now(timezone.utc).isoformat()
-            save_analysis_state(analysis_dir, state)
+            _touch_state(state)
+            _persist_state(analysis_dir, state, app_config)
 
     except Exception as exc:
         with _get_lock(analysis_id):
             state["pipelines"]["lstm"]["status"] = "failed"
             state["pipelines"]["lstm"]["error"] = str(exc)
             state["pipelines"]["lstm"]["completed_at"] = datetime.now(timezone.utc).isoformat()
-            save_analysis_state(analysis_dir, state)
+            _touch_state(state)
+            _persist_state(analysis_dir, state, app_config)
 
 
 def _run_pipeline_b_research(
@@ -767,14 +795,16 @@ def _run_pipeline_b_research(
             state["pipelines"]["research"]["progress_percent"] = 100
             state["pipelines"]["research"]["status"] = "completed"
             state["pipelines"]["research"]["completed_at"] = datetime.now(timezone.utc).isoformat()
-            save_analysis_state(analysis_dir, state)
+            _touch_state(state)
+            _persist_state(analysis_dir, state, app_config)
 
     except Exception as exc:
         with _get_lock(analysis_id):
             state["pipelines"]["research"]["status"] = "failed"
             state["pipelines"]["research"]["error"] = str(exc)
             state["pipelines"]["research"]["completed_at"] = datetime.now(timezone.utc).isoformat()
-            save_analysis_state(analysis_dir, state)
+            _touch_state(state)
+            _persist_state(analysis_dir, state, app_config)
 
 
 def _run_pipeline_c_combined(
@@ -788,7 +818,8 @@ def _run_pipeline_c_combined(
         with _get_lock(analysis_id):
             state["pipelines"]["combined"]["status"] = "running"
             state["pipelines"]["combined"]["started_at"] = datetime.now(timezone.utc).isoformat()
-            save_analysis_state(analysis_dir, state)
+            _touch_state(state)
+            _persist_state(analysis_dir, state, app_config)
 
         _set_step(analysis_dir, state, "combined", "collecting_lstm_results", "completed")
         _set_step(analysis_dir, state, "combined", "collecting_market_intelligence", "completed")
@@ -844,11 +875,13 @@ def _run_pipeline_c_combined(
             state["pipelines"]["combined"]["progress_percent"] = 100
             state["pipelines"]["combined"]["status"] = "completed"
             state["pipelines"]["combined"]["completed_at"] = datetime.now(timezone.utc).isoformat()
-            save_analysis_state(analysis_dir, state)
+            _touch_state(state)
+            _persist_state(analysis_dir, state, app_config)
 
     except Exception as exc:
         with _get_lock(analysis_id):
             state["pipelines"]["combined"]["status"] = "failed"
             state["pipelines"]["combined"]["error"] = str(exc)
             state["pipelines"]["combined"]["completed_at"] = datetime.now(timezone.utc).isoformat()
-            save_analysis_state(analysis_dir, state)
+            _touch_state(state)
+            _persist_state(analysis_dir, state, app_config)

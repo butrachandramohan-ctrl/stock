@@ -5,8 +5,15 @@ import json
 import time
 from datetime import datetime, timezone
 
+from pathlib import Path
 from flask import Blueprint, current_app, jsonify, request, send_file
 
+from services.analysis_db import (
+    delete_analysis_record,
+    get_analysis_record,
+    list_analysis_records,
+    upsert_analysis_record,
+)
 from services.automated_analysis_service import (
     _get_lock,
     is_analysis_active,
@@ -29,7 +36,25 @@ from services.report_storage import (
 analysis_bp = Blueprint("analysis", __name__)
 
 
+def _get_db_path() -> Path:
+    return Path(
+        current_app.config.get("ANALYSIS_DB_PATH")
+        or (Path(current_app.config["PROCESSED_FOLDER"]) / "analysis_history.db")
+    )
+
+
 def _load_run_by_id(analysis_id: str):
+    try:
+        from services.report_storage import validate_analysis_id
+        validate_analysis_id(analysis_id)
+    except ValueError as exc:
+        return None, (jsonify({"error": str(exc)}), 400)
+
+    db_path = _get_db_path()
+    record = get_analysis_record(db_path, analysis_id)
+    if record is not None:
+        return record, None
+
     try:
         analysis_dir = find_analysis_dir_by_id(current_app.config["REPORTS_FOLDER"], analysis_id)
     except ValueError as exc:
@@ -39,12 +64,14 @@ def _load_run_by_id(analysis_id: str):
 
     state_path = analysis_dir / "analysis_state.json"
     if not state_path.exists():
-        return None, (jsonify({"error": "Analysis state file missing."}), 404)
+        return None, (jsonify({"error": f"Analysis '{analysis_id}' not found."}), 404)
 
     for attempt in range(6):
         try:
             with open(state_path, "r", encoding="utf-8") as f:
-                return json.load(f), None
+                state = json.load(f)
+            upsert_analysis_record(db_path, state)
+            return state, None
         except (PermissionError, json.JSONDecodeError):
             if attempt == 5:
                 return None, (jsonify({"error": "Analysis state is temporarily locked; please retry."}), 503)
@@ -149,9 +176,10 @@ def get_analysis_status(analysis_id: str):
                 state["updated_at"] = now_iso
                 state["error"] = "Analysis interrupted due to server restart. Use Retry to resume."
                 analysis_dir = find_analysis_dir_by_id(current_app.config["REPORTS_FOLDER"], analysis_id)
-                if analysis_dir:
-                    with _get_lock(analysis_id):
+                with _get_lock(analysis_id):
+                    if analysis_dir:
                         save_analysis_state(analysis_dir, state)
+                    upsert_analysis_record(_get_db_path(), state)
 
         return jsonify(
             {
@@ -187,8 +215,17 @@ def get_analysis_results(analysis_id: str):
 
 @analysis_bp.route("/analysis/list", methods=["GET"])
 def list_analyses():
-    """List all previous analysis runs so reports remain downloadable without re-uploading."""
-    runs = list_all_analyses(current_app.config["REPORTS_FOLDER"])
+    """List all previous analysis runs from DB and disk so reports remain downloadable."""
+    db_runs = list_analysis_records(_get_db_path())
+    disk_runs = list_all_analyses(current_app.config["REPORTS_FOLDER"])
+    merged: dict[str, dict] = {}
+    for run in disk_runs:
+        if run.get("analysis_id"):
+            merged[run["analysis_id"]] = run
+    for run in db_runs:
+        if run.get("analysis_id"):
+            merged[run["analysis_id"]] = run
+    runs = sorted(merged.values(), key=lambda r: r.get("created_at") or "", reverse=True)
     return jsonify({"analyses": runs})
 
 
@@ -275,14 +312,22 @@ def download_report(analysis_id: str, report_type: str, fmt: str):
 
 @analysis_bp.route("/analysis/<analysis_id>", methods=["DELETE"])
 def delete_analysis_run(analysis_id: str):
-    """Delete a stored analysis run, its Cloudinary assets, and its generated report files."""
+    """Delete a stored analysis run, its DB record, Cloudinary assets, and generated report files."""
     try:
         with _get_lock(analysis_id):
-            delete_analysis_by_id(
-                current_app.config["REPORTS_FOLDER"],
-                analysis_id,
-                app_config=current_app.config,
-            )
+            db_path = _get_db_path()
+            analysis_dir = find_analysis_dir_by_id(current_app.config["REPORTS_FOLDER"], analysis_id)
+            if analysis_dir and analysis_dir.exists():
+                delete_analysis_by_id(
+                    current_app.config["REPORTS_FOLDER"],
+                    analysis_id,
+                    app_config=current_app.config,
+                )
+                delete_analysis_record(db_path, analysis_id)
+            else:
+                deleted_from_db = delete_analysis_record(db_path, analysis_id)
+                if not deleted_from_db:
+                    return jsonify({"error": f"Analysis '{analysis_id}' not found."}), 404
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     except FileNotFoundError as exc:

@@ -25,6 +25,7 @@ class Config:
     INTELLIGENCE_FOLDER = Path(os.getenv("INTELLIGENCE_FOLDER", str(PROCESSED_FOLDER / "intelligence"))).resolve()
     PROFILES_FOLDER = Path(os.getenv("PROFILES_FOLDER", str(PROCESSED_FOLDER / "profiles"))).resolve()
     REPORTS_FOLDER = Path(os.getenv("REPORTS_FOLDER", str(BASE_DIR / "reports"))).resolve()
+    ANALYSIS_DB_PATH = Path(os.getenv("ANALYSIS_DB_PATH", str(PROCESSED_FOLDER / "analysis_history.db"))).resolve()
     STATE_FILE = PROCESSED_FOLDER / ".dataset_state.json"
 
     # Upload limits (default 50 MB)
