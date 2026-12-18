@@ -326,10 +326,15 @@ def generate_lstm_report_files(analysis_dir: Path, payload: dict[str, Any]) -> t
         )
     )
 
+    charts_dir = analysis_dir / "charts"
+    charts_dir.mkdir(parents=True, exist_ok=True)
+
     tp = payload.get("test_predictions", {})
     if tp.get("dates") and tp.get("actual_prices"):
         story.append(Spacer(1, 0.15 * inch))
         img_buf = _chart_actual_vs_pred_png(tp["dates"], tp["actual_prices"], tp["predicted_prices"])
+        (charts_dir / "actual_vs_predicted.png").write_bytes(img_buf.getvalue())
+        img_buf.seek(0)
         story.append(Image(img_buf, width=6.2 * inch, height=2.6 * inch))
 
     # 4. Future Forecast
@@ -344,12 +349,16 @@ def generate_lstm_report_files(analysis_dir: Path, payload: dict[str, Any]) -> t
     if hist_tail.get("dates") and fc.get("forecasts"):
         story.append(Spacer(1, 0.15 * inch))
         fc_img = _chart_future_forecast_png(hist_tail["dates"], hist_tail["close"], fc["forecasts"])
+        (charts_dir / "future_forecast.png").write_bytes(fc_img.getvalue())
+        fc_img.seek(0)
         story.append(Image(fc_img, width=6.2 * inch, height=2.6 * inch))
 
     # 5. Error Analysis & Limitations
     story.append(_p("5. Prediction Error Analysis & Model Limitations", styles["h1"]))
     if tp.get("dates") and tp.get("errors"):
         err_img = _chart_error_png(tp["dates"], tp["errors"])
+        (charts_dir / "prediction_errors.png").write_bytes(err_img.getvalue())
+        err_img.seek(0)
         story.append(Image(err_img, width=6.2 * inch, height=2.2 * inch))
     for lim in payload.get("limitations", []):
         story.append(_p(f"• {lim}", styles["body"]))

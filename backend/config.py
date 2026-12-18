@@ -87,5 +87,11 @@ class Config:
     GEMINI_TIMEOUT_SECONDS = int(os.getenv("GEMINI_TIMEOUT_SECONDS", "90"))
     INTELLIGENCE_CACHE_TTL_MINUTES = int(os.getenv("INTELLIGENCE_CACHE_TTL_MINUTES", "60"))
 
+    # Cloudinary Storage Configuration (backend-only)
+    CLOUDINARY_CLOUD_NAME = os.getenv("CLOUDINARY_CLOUD_NAME", "").strip()
+    CLOUDINARY_API_KEY = os.getenv("CLOUDINARY_API_KEY", "").strip()
+    CLOUDINARY_API_SECRET = os.getenv("CLOUDINARY_API_SECRET", "").strip()
+    CLOUDINARY_ENABLED = bool(CLOUDINARY_CLOUD_NAME and CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET)
+
     # Frontend directory
     FRONTEND_FOLDER = (PROJECT_ROOT / "frontend").resolve()

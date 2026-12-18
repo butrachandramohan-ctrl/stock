@@ -1,5 +1,6 @@
 """Flask API routes for automated complete analysis and downloadable PDF/JSON reports."""
 
+import io
 import json
 import time
 
@@ -10,7 +11,12 @@ from services.automated_analysis_service import (
     retry_automated_analysis,
     start_automated_analysis,
 )
+from services.cloudinary_service import (
+    CloudinaryServiceError,
+    fetch_cloudinary_bytes,
+)
 from services.report_storage import (
+    REPORT_FILENAMES,
     delete_analysis_by_id,
     find_analysis_dir_by_id,
     list_all_analyses,
@@ -182,33 +188,67 @@ def get_report_manifest(analysis_id: str):
 
 @analysis_bp.route("/reports/<analysis_id>/<report_type>/<fmt>", methods=["GET"])
 def download_report(analysis_id: str, report_type: str, fmt: str):
-    """Securely serve a generated PDF or JSON report for a specific analysis_id."""
+    """Securely serve a generated PDF or JSON report from local storage or Cloudinary."""
+    key = (report_type.lower(), fmt.lower())
+    if key not in REPORT_FILENAMES:
+        return jsonify({"error": "Unsupported report type or format."}), 400
+
+    mimetype = "application/pdf" if fmt.lower() == "pdf" else "application/json"
+    download_name = REPORT_FILENAMES[key]
+
     try:
         file_path = resolve_report_file(current_app.config["REPORTS_FOLDER"], analysis_id, report_type, fmt)
+        return send_file(
+            file_path,
+            mimetype=mimetype,
+            as_attachment=True,
+            download_name=file_path.name,
+        )
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     except FileNotFoundError as exc:
+        # Fallback to Cloudinary if metadata has a stored secure_url.
+        state, err = _load_run_by_id(analysis_id)
+        if not err and state:
+            cloud_meta = (
+                state.get("reports", {})
+                .get(report_type.lower(), {})
+                .get("cloudinary", {})
+                .get(fmt.lower(), {})
+            )
+            secure_url = cloud_meta.get("secure_url") if isinstance(cloud_meta, dict) else None
+            if secure_url:
+                try:
+                    data = fetch_cloudinary_bytes(secure_url)
+                    return send_file(
+                        io.BytesIO(data),
+                        mimetype=mimetype,
+                        as_attachment=True,
+                        download_name=download_name,
+                    )
+                except CloudinaryServiceError as cloud_exc:
+                    current_app.logger.exception("Cloudinary download failed for %s/%s: %s", analysis_id, report_type, cloud_exc)
+                    return jsonify({"error": str(cloud_exc)}), 502
         return jsonify({"error": str(exc)}), 404
-
-    mimetype = "application/pdf" if fmt.lower() == "pdf" else "application/json"
-    return send_file(
-        file_path,
-        mimetype=mimetype,
-        as_attachment=True,
-        download_name=file_path.name,
-    )
 
 
 @analysis_bp.route("/analysis/<analysis_id>", methods=["DELETE"])
 def delete_analysis_run(analysis_id: str):
-    """Delete a stored analysis run and its generated report files."""
+    """Delete a stored analysis run, its Cloudinary assets, and its generated report files."""
     try:
         with _get_lock(analysis_id):
-            delete_analysis_by_id(current_app.config["REPORTS_FOLDER"], analysis_id)
+            delete_analysis_by_id(
+                current_app.config["REPORTS_FOLDER"],
+                analysis_id,
+                app_config=current_app.config,
+            )
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     except FileNotFoundError as exc:
         return jsonify({"error": str(exc)}), 404
+    except CloudinaryServiceError as exc:
+        current_app.logger.exception("Cloudinary delete failed for analysis '%s': %s", analysis_id, exc)
+        return jsonify({"error": f"Cloud storage cleanup failed: {exc}"}), 502
     except Exception as exc:
         current_app.logger.exception("Failed to delete analysis '%s': %s", analysis_id, exc)
         return jsonify({"error": "Failed to delete analysis run due to a server error."}), 500

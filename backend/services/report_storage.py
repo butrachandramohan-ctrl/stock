@@ -8,7 +8,12 @@ import stat
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Mapping, Optional
+
+from services.cloudinary_service import (
+    delete_cloudinary_resource,
+    is_cloudinary_configured,
+)
 
 REPORT_FILENAMES = {
     ("lstm", "pdf"): "lstm_prediction_report.pdf",
@@ -155,8 +160,42 @@ def _handle_remove_readonly(func, path: str, exc: BaseException) -> None:
     raise exc
 
 
-def delete_analysis_by_id(reports_folder: Path, analysis_id: str) -> Path:
-    """Safely delete an analysis run directory and its report files, handling missing files and Windows locks."""
+def collect_cloudinary_assets(state: Optional[dict[str, Any]]) -> list[tuple[str, str]]:
+    """Extract unique (public_id, resource_type) pairs stored on an analysis state."""
+    if not isinstance(state, dict):
+        return []
+    seen: set[tuple[str, str]] = set()
+    assets: list[tuple[str, str]] = []
+
+    for item in state.get("cloudinary_assets", []) or []:
+        if isinstance(item, dict) and item.get("public_id"):
+            pair = (str(item["public_id"]), str(item.get("resource_type") or "raw"))
+            if pair not in seen:
+                seen.add(pair)
+                assets.append(pair)
+
+    for rep in (state.get("reports") or {}).values():
+        if not isinstance(rep, dict):
+            continue
+        cloud_meta = rep.get("cloudinary")
+        if not isinstance(cloud_meta, dict):
+            continue
+        for fmt_meta in cloud_meta.values():
+            if isinstance(fmt_meta, dict) and fmt_meta.get("public_id"):
+                pair = (str(fmt_meta["public_id"]), str(fmt_meta.get("resource_type") or "raw"))
+                if pair not in seen:
+                    seen.add(pair)
+                    assets.append(pair)
+
+    return assets
+
+
+def delete_analysis_by_id(
+    reports_folder: Path,
+    analysis_id: str,
+    app_config: Optional[Mapping[str, Any]] = None,
+) -> Path:
+    """Safely delete an analysis run's Cloudinary assets, local report files, and directory."""
     safe_id = validate_analysis_id(analysis_id)
     analysis_dir = find_analysis_dir_by_id(reports_folder, safe_id)
     if not analysis_dir or not analysis_dir.exists():
@@ -166,6 +205,25 @@ def delete_analysis_by_id(reports_folder: Path, analysis_id: str) -> Path:
     resolved_dir = analysis_dir.resolve()
     if resolved_dir.name != f"analysis_{safe_id}" or resolved_dir.parent.parent != resolved_reports:
         raise ValueError("Invalid analysis directory path.")
+
+    # Load state before local removal to identify all associated Cloudinary assets.
+    state_data: Optional[dict[str, Any]] = None
+    state_path = resolved_dir / ANALYSIS_STATE_FILE
+    if state_path.exists():
+        try:
+            with open(state_path, "r", encoding="utf-8") as f:
+                state_data = json.load(f)
+        except (json.JSONDecodeError, OSError):
+            state_data = None
+
+    cloud_assets = collect_cloudinary_assets(state_data)
+    if cloud_assets and is_cloudinary_configured(app_config):
+        for public_id, resource_type in cloud_assets:
+            delete_cloudinary_resource(
+                public_id=public_id,
+                resource_type=resource_type,
+                app_config=app_config,
+            )
 
     # Remove expected report and state files first (missing files are ignored).
     for filename in (*REPORT_FILENAMES.values(), ANALYSIS_STATE_FILE):

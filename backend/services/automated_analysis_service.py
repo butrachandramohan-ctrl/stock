@@ -1,12 +1,19 @@
 """Automated concurrent orchestrator for Pipeline A (LSTM), Pipeline B (Gemini), and Combined Reports."""
 
+import logging
 import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Mapping, Optional
 
 import numpy as np
+
+from services.cloudinary_service import (
+    is_cloudinary_configured,
+    upload_chart_bytes,
+    upload_report_file,
+)
 
 from services.company_profile_service import load_company_profile
 from services.company_research_service import run_company_research, verify_research_identity
@@ -45,6 +52,83 @@ from utils.file_utils import load_state, resolve_safe_path, save_state
 
 _analysis_locks: dict[str, threading.Lock] = {}
 _global_lock = threading.Lock()
+_logger = logging.getLogger(__name__)
+
+
+def _upload_report_artifacts(
+    analysis_dir: Path,
+    state: dict[str, Any],
+    report_type: str,
+    pdf_path: Path,
+    json_path: Path,
+    app_config: Mapping[str, Any],
+) -> tuple[dict[str, Any], Optional[str]]:
+    """Upload generated PDF, JSON, and chart PNGs to Cloudinary and return metadata."""
+    if not is_cloudinary_configured(app_config):
+        return {}, None
+
+    analysis_id = state["analysis_id"]
+    company = state.get("company")
+    ticker = state.get("ticker")
+    analysis_status = state.get("overall_status")
+    uploaded: dict[str, Any] = {}
+    errors: list[str] = []
+
+    for fmt, path in (("pdf", pdf_path), ("json", json_path)):
+        try:
+            meta = upload_report_file(
+                file_path=path,
+                analysis_id=analysis_id,
+                report_type=report_type,
+                fmt=fmt,
+                app_config=app_config,
+            )
+            uploaded[fmt] = meta
+            state.setdefault("cloudinary_assets", []).append(
+                {
+                    "analysis_id": analysis_id,
+                    "company": company,
+                    "ticker": ticker,
+                    "analysis_status": analysis_status,
+                    "report_type": report_type,
+                    **meta,
+                }
+            )
+        except Exception as exc:
+            _logger.warning("Cloudinary %s/%s upload failed for %s: %s", report_type, fmt, analysis_id, exc)
+            errors.append(f"{fmt}: {exc}")
+
+    if report_type == "lstm":
+        charts_dir = analysis_dir / "charts"
+        if charts_dir.exists():
+            chart_uploads: dict[str, Any] = {}
+            for chart_file in sorted(charts_dir.glob("*.png")):
+                try:
+                    c_meta = upload_chart_bytes(
+                        image_bytes=chart_file.read_bytes(),
+                        analysis_id=analysis_id,
+                        chart_name=chart_file.stem,
+                        app_config=app_config,
+                    )
+                    chart_uploads[chart_file.stem] = c_meta
+                    state.setdefault("cloudinary_assets", []).append(
+                        {
+                            "analysis_id": analysis_id,
+                            "company": company,
+                            "ticker": ticker,
+                            "analysis_status": analysis_status,
+                            "report_type": "chart",
+                            "chart_name": chart_file.stem,
+                            **c_meta,
+                        }
+                    )
+                except Exception as exc:
+                    _logger.warning("Cloudinary chart %s upload failed for %s: %s", chart_file.name, analysis_id, exc)
+                    errors.append(f"chart/{chart_file.stem}: {exc}")
+            if chart_uploads:
+                uploaded["charts"] = chart_uploads
+
+    return uploaded, ("; ".join(errors) if errors else None)
 
 
 def _get_lock(analysis_id: str) -> threading.Lock:
@@ -512,11 +596,20 @@ def _run_pipeline_a_lstm(
                 f"(MAE ₹{test_pred_res['metrics']['mae']}, RMSE ₹{test_pred_res['metrics']['rmse']})."
             ),
         }
-        generate_lstm_report_files(analysis_dir, report_payload)
+        pdf_path, json_path = generate_lstm_report_files(analysis_dir, report_payload)
 
         with _get_lock(analysis_id):
+            cloud_meta, cloud_err = _upload_report_artifacts(
+                analysis_dir, state, "lstm", pdf_path, json_path, app_config
+            )
             state["outputs"]["lstm"] = report_payload
-            state["reports"]["lstm"] = {"ready": True, "pdf": True, "json": True}
+            state["reports"]["lstm"] = {
+                "ready": True,
+                "pdf": True,
+                "json": True,
+                **({"cloudinary": cloud_meta} if cloud_meta else {}),
+                **({"cloudinary_error": cloud_err} if cloud_err else {}),
+            }
             state["pipelines"]["lstm"]["steps"]["report_generation"] = "completed"
             state["pipelines"]["lstm"]["progress_percent"] = 100
             state["pipelines"]["lstm"]["status"] = "completed"
@@ -573,11 +666,20 @@ def _run_pipeline_b_research(
 
         _set_step(analysis_dir, state, "research", "report_generation", "running")
         research_report_payload = {**research, "analysis_id": analysis_id}
-        generate_research_report_files(analysis_dir, research_report_payload)
+        pdf_path, json_path = generate_research_report_files(analysis_dir, research_report_payload)
 
         with _get_lock(analysis_id):
+            cloud_meta, cloud_err = _upload_report_artifacts(
+                analysis_dir, state, "research", pdf_path, json_path, app_config
+            )
             state["outputs"]["research"] = research_report_payload
-            state["reports"]["research"] = {"ready": True, "pdf": True, "json": True}
+            state["reports"]["research"] = {
+                "ready": True,
+                "pdf": True,
+                "json": True,
+                **({"cloudinary": cloud_meta} if cloud_meta else {}),
+                **({"cloudinary_error": cloud_err} if cloud_err else {}),
+            }
             state["pipelines"]["research"]["steps"]["report_generation"] = "completed"
             state["pipelines"]["research"]["progress_percent"] = 100
             state["pipelines"]["research"]["status"] = "completed"
@@ -640,12 +742,21 @@ def _run_pipeline_c_combined(
         _set_step(analysis_dir, state, "combined", "hybrid_prediction", "completed")
 
         _set_step(analysis_dir, state, "combined", "final_report_generation", "running")
-        generate_combined_report_files(analysis_dir, combined_report)
+        pdf_path, json_path = generate_combined_report_files(analysis_dir, combined_report)
 
         with _get_lock(analysis_id):
+            cloud_meta, cloud_err = _upload_report_artifacts(
+                analysis_dir, state, "combined", pdf_path, json_path, app_config
+            )
             state["outputs"]["hybrid"] = hybrid_result
             state["outputs"]["combined"] = combined_report
-            state["reports"]["combined"] = {"ready": True, "pdf": True, "json": True}
+            state["reports"]["combined"] = {
+                "ready": True,
+                "pdf": True,
+                "json": True,
+                **({"cloudinary": cloud_meta} if cloud_meta else {}),
+                **({"cloudinary_error": cloud_err} if cloud_err else {}),
+            }
             state["pipelines"]["combined"]["steps"]["final_report_generation"] = "completed"
             state["pipelines"]["combined"]["progress_percent"] = 100
             state["pipelines"]["combined"]["status"] = "completed"
