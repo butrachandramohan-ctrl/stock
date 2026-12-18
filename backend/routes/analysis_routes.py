@@ -3,11 +3,13 @@
 import io
 import json
 import time
+from datetime import datetime, timezone
 
 from flask import Blueprint, current_app, jsonify, request, send_file
 
 from services.automated_analysis_service import (
     _get_lock,
+    is_analysis_active,
     retry_automated_analysis,
     start_automated_analysis,
 )
@@ -21,6 +23,7 @@ from services.report_storage import (
     find_analysis_dir_by_id,
     list_all_analyses,
     resolve_report_file,
+    save_analysis_state,
 )
 
 analysis_bp = Blueprint("analysis", __name__)
@@ -79,7 +82,7 @@ def start_complete_analysis():
 
     try:
         state = start_automated_analysis(
-            app_config=current_app.config,
+            app_config=dict(current_app.config),
             company=company,
             ticker=ticker,
             forecast_horizon=horizon,
@@ -104,7 +107,7 @@ def retry_analysis(analysis_id: str):
         return jsonify({"error": "pipeline must be one of: failed, all, lstm, research."}), 400
 
     try:
-        state = retry_automated_analysis(current_app.config, analysis_id, target_pipeline=target_pipeline)
+        state = retry_automated_analysis(dict(current_app.config), analysis_id, target_pipeline=target_pipeline)
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     except FileNotFoundError as exc:
@@ -118,21 +121,59 @@ def retry_analysis(analysis_id: str):
 @analysis_bp.route("/analysis/status/<analysis_id>", methods=["GET"])
 def get_analysis_status(analysis_id: str):
     """Return live pipeline and step-level progress for an analysis run."""
-    state, err = _load_run_by_id(analysis_id)
-    if err:
-        return err
+    try:
+        state, err = _load_run_by_id(analysis_id)
+        if err:
+            return err
 
-    return jsonify(
-        {
-            "analysis_id": state["analysis_id"],
-            "company": state["company"],
-            "overall_status": state["overall_status"],
-            "created_at": state["created_at"],
-            "forecast_horizon": state["forecast_horizon"],
-            "pipelines": state["pipelines"],
-            "reports": state["reports"],
-        }
-    )
+        # Recover runs left in 'running'/'queued' if the worker restarted mid-execution
+        if state.get("overall_status") in {"running", "queued"} and not is_analysis_active(analysis_id):
+            last_ts = state.get("updated_at") or state.get("created_at")
+            stale = False
+            if last_ts:
+                try:
+                    age_sec = (datetime.now(timezone.utc) - datetime.fromisoformat(last_ts)).total_seconds()
+                    stale = age_sec > 120
+                except ValueError:
+                    stale = False
+            if stale:
+                now_iso = datetime.now(timezone.utc).isoformat()
+                for p in (state.get("pipelines") or {}).values():
+                    if isinstance(p, dict) and p.get("status") in {"running", "pending"}:
+                        p["status"] = "failed"
+                        p["error"] = p.get("error") or "Interrupted due to server restart. Use Retry to resume."
+                        p["completed_at"] = now_iso
+                state["overall_status"] = "failed"
+                state["current_stage"] = "failed"
+                state["completed_at"] = now_iso
+                state["updated_at"] = now_iso
+                state["error"] = "Analysis interrupted due to server restart. Use Retry to resume."
+                analysis_dir = find_analysis_dir_by_id(current_app.config["REPORTS_FOLDER"], analysis_id)
+                if analysis_dir:
+                    with _get_lock(analysis_id):
+                        save_analysis_state(analysis_dir, state)
+
+        return jsonify(
+            {
+                "analysis_id": state["analysis_id"],
+                "company": state.get("company"),
+                "company_id": state.get("company_id"),
+                "dataset_id": state.get("dataset_id"),
+                "overall_status": state.get("overall_status"),
+                "current_stage": state.get("current_stage"),
+                "progress_percent": state.get("progress_percent", 0),
+                "error": state.get("error"),
+                "created_at": state.get("created_at"),
+                "updated_at": state.get("updated_at"),
+                "completed_at": state.get("completed_at"),
+                "forecast_horizon": state.get("forecast_horizon"),
+                "pipelines": state.get("pipelines", {}),
+                "reports": state.get("reports", {}),
+            }
+        )
+    except Exception as exc:
+        current_app.logger.exception("Error retrieving status for analysis '%s': %s", analysis_id, exc)
+        return jsonify({"error": "Failed to retrieve analysis status."}), 500
 
 
 @analysis_bp.route("/analysis/results/<analysis_id>", methods=["GET"])

@@ -28,12 +28,50 @@ const STEP_LABELS = {
     final_report_generation: "Final report generation",
 };
 
+const ACTIVE_ANALYSIS_STORAGE_KEY = "activeAnalysisId";
+const MAX_POLL_RETRIES = 5;
+const POLL_INTERVAL_MS = 2000;
+let pollConsecutiveErrors = 0;
+
+function stopPollingStatus() {
+    if (analysisPollTimer) {
+        clearTimeout(analysisPollTimer);
+        analysisPollTimer = null;
+    }
+    pollConsecutiveErrors = 0;
+}
+
+function setActiveAnalysisId(id) {
+    activeAnalysisId = id || null;
+    if (activeAnalysisId) {
+        sessionStorage.setItem(ACTIVE_ANALYSIS_STORAGE_KEY, activeAnalysisId);
+    } else {
+        sessionStorage.removeItem(ACTIVE_ANALYSIS_STORAGE_KEY);
+    }
+    const badgeEl = document.getElementById("activeAnalysisIdBadge");
+    if (badgeEl) badgeEl.textContent = activeAnalysisId ? `Analysis ID: ${activeAnalysisId}` : "Analysis ID: —";
+}
+
+function showAnalysisAlert(type, message) {
+    const alertBox = document.getElementById("analysisStartAlert");
+    if (!alertBox) return;
+    alertBox.className = `alert alert-${type} mt-3 mb-0 small`;
+    alertBox.textContent = message;
+    alertBox.classList.remove("d-none");
+}
+
 document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("startCompleteAnalysisBtn")?.addEventListener("click", startCompleteAnalysis);
     document.getElementById("retryLstmBtn")?.addEventListener("click", () => retryPipeline("lstm"));
     document.getElementById("retryResearchBtn")?.addEventListener("click", () => retryPipeline("research"));
     syncActiveCompanyFromDataset();
     loadPreviousRuns();
+
+    const params = new URLSearchParams(window.location.search);
+    const savedId = params.get("analysis_id") || sessionStorage.getItem(ACTIVE_ANALYSIS_STORAGE_KEY);
+    if (savedId) {
+        window.selectRun(savedId);
+    }
 });
 
 async function syncActiveCompanyFromDataset() {
@@ -140,9 +178,7 @@ async function startCompleteAnalysis() {
                 force_refresh_research: forceRefreshResearch,
             }),
         });
-        activeAnalysisId = res.analysis_id;
-        const badgeEl = document.getElementById("activeAnalysisIdBadge");
-        if (badgeEl) badgeEl.textContent = `Analysis ID: ${activeAnalysisId}`;
+        setActiveAnalysisId(res.analysis_id);
         renderStatus(res.state);
         startPollingStatus();
         loadPreviousRuns();
@@ -170,22 +206,68 @@ async function retryPipeline(pipeline) {
 }
 
 function startPollingStatus() {
-    if (analysisPollTimer) clearInterval(analysisPollTimer);
-    analysisPollTimer = setInterval(async () => {
-        if (!activeAnalysisId) return;
-        try {
-            const st = await apiRequest(`/analysis/status/${encodeURIComponent(activeAnalysisId)}`);
-            renderStatus(st);
-            if (st.overall_status !== "running") {
-                clearInterval(analysisPollTimer);
-                analysisPollTimer = null;
-                document.getElementById("startCompleteAnalysisBtn").disabled = false;
-                loadPreviousRuns();
-            }
-        } catch (err) {
-            console.error("Polling error:", err);
+    stopPollingStatus();
+    const polledId = activeAnalysisId;
+    if (!polledId) return;
+
+    const scheduleNext = (delayMs) => {
+        analysisPollTimer = setTimeout(pollOnce, delayMs);
+    };
+
+    const pollOnce = async () => {
+        if (!activeAnalysisId || activeAnalysisId !== polledId) {
+            stopPollingStatus();
+            return;
         }
-    }, 1500);
+        try {
+            const st = await apiRequest(`/analysis/status/${encodeURIComponent(polledId)}`);
+            pollConsecutiveErrors = 0;
+            renderStatus(st);
+
+            const isInProgress = st.overall_status === "running" || st.overall_status === "queued";
+            if (!isInProgress) {
+                stopPollingStatus();
+                const startBtn = document.getElementById("startCompleteAnalysisBtn");
+                if (startBtn) startBtn.disabled = false;
+                loadPreviousRuns();
+                return;
+            }
+            scheduleNext(POLL_INTERVAL_MS);
+        } catch (err) {
+            const status = err?.status;
+            if (status === 404) {
+                stopPollingStatus();
+                setActiveAnalysisId(null);
+                showAnalysisAlert("warning", `Analysis '${polledId}' was not found on the server.`);
+                const startBtn = document.getElementById("startCompleteAnalysisBtn");
+                if (startBtn) startBtn.disabled = false;
+                loadPreviousRuns();
+                return;
+            }
+
+            const isTransient = status === 502 || status === 503 || !status;
+            pollConsecutiveErrors += 1;
+            if (isTransient && pollConsecutiveErrors <= MAX_POLL_RETRIES) {
+                const backoffMs = Math.min(15000, POLL_INTERVAL_MS * Math.pow(2, pollConsecutiveErrors - 1));
+                showAnalysisAlert(
+                    "warning",
+                    `Temporary connection issue while checking analysis status (attempt ${pollConsecutiveErrors}/${MAX_POLL_RETRIES}). Retrying...`
+                );
+                scheduleNext(backoffMs);
+                return;
+            }
+
+            stopPollingStatus();
+            showAnalysisAlert(
+                "danger",
+                err?.message || "Stopped polling due to repeated server errors. Use Load or Refresh to check status."
+            );
+            const startBtn = document.getElementById("startCompleteAnalysisBtn");
+            if (startBtn) startBtn.disabled = false;
+        }
+    };
+
+    scheduleNext(POLL_INTERVAL_MS);
 }
 
 function renderStatus(st) {
@@ -480,13 +562,21 @@ async function loadPreviousRuns() {
 }
 
 window.selectRun = async function (analysisId) {
-    activeAnalysisId = analysisId;
-    const badgeEl = document.getElementById("activeAnalysisIdBadge");
-    if (badgeEl) badgeEl.textContent = `Analysis ID: ${activeAnalysisId}`;
-    const st = await apiRequest(`/analysis/status/${encodeURIComponent(analysisId)}`);
-    renderStatus(st);
-    if (st.overall_status === "running") {
-        startPollingStatus();
+    stopPollingStatus();
+    setActiveAnalysisId(analysisId);
+    try {
+        const st = await apiRequest(`/analysis/status/${encodeURIComponent(analysisId)}`);
+        renderStatus(st);
+        if (st.overall_status === "running" || st.overall_status === "queued") {
+            startPollingStatus();
+        }
+    } catch (err) {
+        if (err?.status === 404) {
+            setActiveAnalysisId(null);
+            showAnalysisAlert("warning", `Analysis '${analysisId}' was not found on the server.`);
+        } else {
+            showAnalysisAlert("danger", err?.message || "Failed to load analysis status.");
+        }
     }
 };
 
@@ -497,7 +587,8 @@ window.deleteRun = async function (analysisId) {
     try {
         await apiRequest(`/analysis/${encodeURIComponent(analysisId)}`, { method: "DELETE" });
         if (activeAnalysisId === analysisId) {
-            activeAnalysisId = null;
+            stopPollingStatus();
+            setActiveAnalysisId(null);
             lastRenderedHybridId = null;
             document.getElementById("hybridResultsSection")?.classList.add("d-none");
             renderReportCards(analysisId, {});

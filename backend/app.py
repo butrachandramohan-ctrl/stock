@@ -110,6 +110,11 @@ def create_app(config_class: type[Config] = Config) -> Flask:
     def handle_internal_error(_err):
         return jsonify({"error": "An internal server error occurred."}), 500
 
+    @app.errorhandler(Exception)
+    def handle_unhandled_exception(err):
+        app.logger.exception("Unhandled server exception: %s", err)
+        return jsonify({"error": "An internal server error occurred."}), 500
+
     return app
 
 

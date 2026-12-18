@@ -1,5 +1,6 @@
 """Automated concurrent orchestrator for Pipeline A (LSTM), Pipeline B (Gemini), and Combined Reports."""
 
+import gc
 import logging
 import threading
 import uuid
@@ -44,6 +45,7 @@ from services.prediction_service import run_future_forecast, run_test_prediction
 from services.report_storage import (
     find_analysis_dir_by_id,
     get_analysis_dir,
+    sanitize_company_dir,
     save_analysis_state,
 )
 from services.sequence_generator import inverse_transform_close, prepare_chronological_splits
@@ -51,8 +53,30 @@ from services.validation_service import validate_dataset
 from utils.file_utils import load_state, resolve_safe_path, save_state
 
 _analysis_locks: dict[str, threading.Lock] = {}
+_active_runs: set[str] = set()
 _global_lock = threading.Lock()
 _logger = logging.getLogger(__name__)
+
+
+def is_analysis_active(analysis_id: str) -> bool:
+    """Return True if an orchestrator thread is currently executing for analysis_id."""
+    with _global_lock:
+        return analysis_id in _active_runs
+
+
+def _calc_overall_progress(state: dict[str, Any]) -> int:
+    pipes = state.get("pipelines") or {}
+    if not pipes:
+        return 0
+    vals = [int((pipes.get(k) or {}).get("progress_percent") or 0) for k in ("lstm", "research", "combined")]
+    return round(sum(vals) / len(vals))
+
+
+def _touch_state(state: dict[str, Any], current_stage: Optional[str] = None) -> None:
+    state["updated_at"] = datetime.now(timezone.utc).isoformat()
+    if current_stage is not None:
+        state["current_stage"] = current_stage
+    state["progress_percent"] = _calc_overall_progress(state)
 
 
 def _upload_report_artifacts(
@@ -149,8 +173,14 @@ def _calc_progress(steps: dict[str, str]) -> int:
     return int(round((done / len(steps)) * 100))
 
 
-def _update_run(analysis_dir: Path, state: dict[str, Any], analysis_id: str) -> None:
+def _update_run(
+    analysis_dir: Path,
+    state: dict[str, Any],
+    analysis_id: str,
+    current_stage: Optional[str] = None,
+) -> None:
     with _get_lock(analysis_id):
+        _touch_state(state, current_stage=current_stage)
         save_analysis_state(analysis_dir, state)
 
 
@@ -195,6 +225,7 @@ def start_automated_analysis(
         "analysis_id": analysis_id,
         "company": resolved_company,
         "company_name": resolved_company,
+        "company_id": sanitize_company_dir(resolved_company),
         "ticker": resolved_ticker,
         "company_profile": profile,
         "dataset_id": dataset_id,
@@ -202,7 +233,12 @@ def start_automated_analysis(
         "forecast_horizon": int(forecast_horizon),
         "model_config": model_cfg,
         "created_at": now_iso,
+        "updated_at": now_iso,
+        "completed_at": None,
         "overall_status": "running",
+        "current_stage": "initializing",
+        "progress_percent": 0,
+        "error": None,
         "pipelines": {
             "lstm": {
                 "status": "running",
@@ -264,11 +300,15 @@ def start_automated_analysis(
         },
     }
 
-    _update_run(analysis_dir, state, analysis_id)
+    cfg_snapshot = dict(app_config)
+    with _global_lock:
+        _active_runs.add(analysis_id)
+
+    _update_run(analysis_dir, state, analysis_id, current_stage="initializing")
 
     threading.Thread(
         target=_orchestrate_run,
-        args=(analysis_dir, state, app_config, True, True, force_retrain, force_refresh_research),
+        args=(analysis_dir, state, cfg_snapshot, True, True, force_retrain, force_refresh_research),
         daemon=True,
     ).start()
 
@@ -323,12 +363,18 @@ def retry_automated_analysis(
     state["pipelines"]["combined"]["steps"] = _make_steps(list(state["pipelines"]["combined"]["steps"].keys()))
     state["pipelines"]["combined"]["progress_percent"] = 0
     state["overall_status"] = "running"
+    state["completed_at"] = None
+    state["error"] = None
 
-    _update_run(analysis_dir, state, analysis_id)
+    cfg_snapshot = dict(app_config)
+    with _global_lock:
+        _active_runs.add(analysis_id)
+
+    _update_run(analysis_dir, state, analysis_id, current_stage="retrying")
 
     threading.Thread(
         target=_orchestrate_run,
-        args=(analysis_dir, state, app_config, run_lstm, run_research, False, True),
+        args=(analysis_dir, state, cfg_snapshot, run_lstm, run_research, False, True),
         daemon=True,
     ).start()
 
@@ -346,45 +392,81 @@ def _orchestrate_run(
 ) -> None:
     """Run Pipeline A and Pipeline B concurrently, then Pipeline C if both succeeded."""
     analysis_id = state["analysis_id"]
-    threads: list[threading.Thread] = []
+    try:
+        threads: list[threading.Thread] = []
 
-    if run_lstm:
-        t_a = threading.Thread(
-            target=_run_pipeline_a_lstm,
-            args=(analysis_dir, state, app_config, force_retrain),
-            daemon=True,
-        )
-        threads.append(t_a)
-        t_a.start()
+        if run_lstm:
+            t_a = threading.Thread(
+                target=_run_pipeline_a_lstm,
+                args=(analysis_dir, state, app_config, force_retrain),
+                daemon=True,
+            )
+            threads.append(t_a)
+            t_a.start()
 
-    if run_research:
-        t_b = threading.Thread(
-            target=_run_pipeline_b_research,
-            args=(analysis_dir, state, app_config, force_refresh_research),
-            daemon=True,
-        )
-        threads.append(t_b)
-        t_b.start()
+        if run_research:
+            t_b = threading.Thread(
+                target=_run_pipeline_b_research,
+                args=(analysis_dir, state, app_config, force_refresh_research),
+                daemon=True,
+            )
+            threads.append(t_b)
+            t_b.start()
 
-    for t in threads:
-        t.join()
+        for t in threads:
+            t.join()
 
-    lstm_ok = state["pipelines"]["lstm"]["status"] == "completed"
-    res_ok = state["pipelines"]["research"]["status"] == "completed"
+        lstm_ok = state["pipelines"]["lstm"]["status"] == "completed"
+        res_ok = state["pipelines"]["research"]["status"] == "completed"
 
-    if lstm_ok and res_ok:
-        _run_pipeline_c_combined(analysis_dir, state, app_config)
+        if lstm_ok and res_ok:
+            _run_pipeline_c_combined(analysis_dir, state, app_config)
 
-    # Finalize overall status
-    comb_ok = state["pipelines"]["combined"]["status"] == "completed"
-    with _get_lock(analysis_id):
-        if lstm_ok and res_ok and comb_ok:
-            state["overall_status"] = "completed"
-        elif lstm_ok or res_ok:
-            state["overall_status"] = "partial_failure"
-        else:
+        # Finalize overall status
+        comb_ok = state["pipelines"]["combined"]["status"] == "completed"
+        with _get_lock(analysis_id):
+            now_iso = datetime.now(timezone.utc).isoformat()
+            if lstm_ok and res_ok and comb_ok:
+                state["overall_status"] = "completed"
+                stage = "completed"
+            elif lstm_ok or res_ok:
+                state["overall_status"] = "partial_failure"
+                stage = "partial_failure"
+            else:
+                state["overall_status"] = "failed"
+                stage = "failed"
+            state["completed_at"] = now_iso
+            errors = [
+                f"{k}: {p.get('error')}"
+                for k, p in (state.get("pipelines") or {}).items()
+                if p.get("error")
+            ]
+            state["error"] = "; ".join(errors) if errors else None
+            _touch_state(state, current_stage=stage)
+            save_analysis_state(analysis_dir, state)
+    except Exception as exc:
+        _logger.exception("Orchestrator crashed for analysis '%s': %s", analysis_id, exc)
+        with _get_lock(analysis_id):
+            now_iso = datetime.now(timezone.utc).isoformat()
+            for p in (state.get("pipelines") or {}).values():
+                if p.get("status") in {"running", "pending"}:
+                    p["status"] = "failed"
+                    p["error"] = p.get("error") or str(exc)
+                    p["completed_at"] = now_iso
             state["overall_status"] = "failed"
-        save_analysis_state(analysis_dir, state)
+            state["completed_at"] = now_iso
+            state["error"] = str(exc)
+            _touch_state(state, current_stage="failed")
+            save_analysis_state(analysis_dir, state)
+    finally:
+        with _global_lock:
+            _active_runs.discard(analysis_id)
+        try:
+            import tensorflow as tf
+            tf.keras.backend.clear_session()
+        except Exception:
+            pass
+        gc.collect()
 
 
 def _set_step(analysis_dir: Path, state: dict[str, Any], pipeline_key: str, step_name: str, status: str) -> None:
@@ -393,6 +475,7 @@ def _set_step(analysis_dir: Path, state: dict[str, Any], pipeline_key: str, step
         p = state["pipelines"][pipeline_key]
         p["steps"][step_name] = status
         p["progress_percent"] = _calc_progress(p["steps"])
+        _touch_state(state, current_stage=f"{pipeline_key}.{step_name}")
         save_analysis_state(analysis_dir, state)
 
 
