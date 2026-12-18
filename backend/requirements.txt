@@ -13,3 +13,4 @@ python-dotenv>=1.0.0
 Werkzeug>=3.0.0
 pytest>=8.0.0
 cloudinary>=1.41.0
+gunicorn>=21.2.0

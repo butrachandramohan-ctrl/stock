@@ -1,5 +1,7 @@
 """Flask application entry point for Tata Steel Market Intelligence Platform (Step 1)."""
 
+import logging
+import os
 import sys
 from pathlib import Path
 
@@ -40,6 +42,16 @@ def create_app(config_class: type[Config] = Config) -> Flask:
     app.config["INTELLIGENCE_FOLDER"].mkdir(parents=True, exist_ok=True)
     app.config["PROFILES_FOLDER"].mkdir(parents=True, exist_ok=True)
     app.config["REPORTS_FOLDER"].mkdir(parents=True, exist_ok=True)
+
+    # Log clear startup warnings for missing optional/external credentials (never log secrets)
+    logger = logging.getLogger(__name__)
+    if not app.config.get("GEMINI_API_KEY"):
+        logger.warning("GEMINI_API_KEY is not set; Gemini market research features will be unavailable.")
+    if not app.config.get("CLOUDINARY_ENABLED"):
+        logger.warning(
+            "Cloudinary credentials (CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET) "
+            "are incomplete; cloud report storage is disabled."
+        )
 
     # Register API blueprints
     app.register_blueprint(upload_bp, url_prefix="/api")
@@ -104,4 +116,8 @@ def create_app(config_class: type[Config] = Config) -> Flask:
 app = create_app()
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=Config.DEBUG)
+    app.run(
+        host=os.getenv("HOST", "127.0.0.1"),
+        port=int(os.getenv("PORT", "5000")),
+        debug=Config.DEBUG,
+    )
