@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI-Powered Stock Price Prediction and Market Intelligence System — Complete Analysis &amp; Downloadable Reports</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="css/style.css" rel="stylesheet">
+</head>
+<body data-page="analysis">
+    <nav class="navbar navbar-expand-lg navbar-dark navbar-finance">
+        <div class="container">
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="mainNav">
+                <ul class="navbar-nav mx-auto gap-1">
+                    <li class="nav-item">
+                        <a class="nav-link" href="index.html">
+                            <svg width="14" height="14" fill="currentColor" viewBox="0 0 16 16"><path d="M8.707 1.5a1 1 0 0 0-1.414 0L.646 8.146a.5.5 0 0 0 .708.708L2 8.207V13.5A1.5 1.5 0 0 0 3.5 15h9a1.5 1.5 0 0 0 1.5-1.5V8.207l.646.647a.5.5 0 0 0 .708-.708L13 5.793V2.5a.5.5 0 0 0-.5-.5h-1a.5.5 0 0 0-.5.5v1.293z"/></svg>
+                            <span>Dashboard</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="upload.html">
+                            <svg width="14" height="14" fill="currentColor" viewBox="0 0 16 16"><path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5"/><path d="M7.646 1.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 2.707V11.5a.5.5 0 0 1-1 0V2.707L5.354 4.854a.5.5 0 1 1-.708-.708z"/></svg>
+                            <span>Dataset Upload &amp; Preprocessing</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="dataset.html">
+                            <svg width="14" height="14" fill="currentColor" viewBox="0 0 16 16"><path d="M4.318 2.687C5.234 2.271 6.536 2 8 2s2.766.27 3.682.687C12.644 3.125 13 3.627 13 4c0 .374-.356.875-1.318 1.313C10.766 5.729 9.464 6 8 6s-2.766-.27-3.682-.687C3.356 4.875 3 4.373 3 4c0-.374.356-.875 1.318-1.313M13 5.698V7c0 .374-.356.875-1.318 1.313C10.766 8.729 9.464 9 8 9s-2.766-.27-3.682-.687C3.356 7.875 3 7.373 3 7V5.698c.271.202.58.378.904.525C4.978 6.711 6.427 7 8 7s3.022-.289 4.096-.777A5 5 0 0 0 13 5.698M14 4c0-1.007-.875-1.755-1.904-2.223C11.022 1.289 9.573 1 8 1s-3.022.289-4.096.777C2.875 2.245 2 2.993 2 4v9c0 1.007.875 1.755 1.904 2.223C4.978 15.71 6.427 16 8 16s3.022-.289 4.096-.777C13.125 14.755 14 14.007 14 13zm-1 4.698V10c0 .374-.356.875-1.318 1.313C10.766 11.729 9.464 12 8 12s-2.766-.27-3.682-.687C3.356 10.875 3 10.373 3 10V8.698c.271.202.58.378.904.525C4.978 9.71 6.427 10 8 10s3.022-.289 4.096-.777A5 5 0 0 0 13 8.698"/></svg>
+                            <span>Dataset Explorer &amp; Quality Audit</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link active" href="analysis.html">
+                            <svg width="14" height="14" fill="currentColor" viewBox="0 0 16 16"><path d="M5 4a.5.5 0 0 0 0 1h6a.5.5 0 0 0 0-1zm-.5 2.5A.5.5 0 0 1 5 6h6a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5M5 8a.5.5 0 0 0 0 1h6a.5.5 0 0 0 0-1zm0 2a.5.5 0 0 0 0 1h3a.5.5 0 0 0 0-1z"/><path d="M2 2a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zm10-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1"/></svg>
+                            <span>Complete Analysis &amp; Downloadable Reports</span>
+                        </a>
+                    </li>
+                </ul>
+                <span class="api-status-pill">
+                    <span id="apiStatusDot" class="status-dot"></span>
+                    <span id="apiStatusText">Checking API...</span>
+                </span>
+            </div>
+        </div>
+    </nav>
+
+    <header class="page-header">
+        <div class="container">
+            <div class="small text-white-50 fw-semibold mb-1">AI-Powered Stock Price Prediction and Market Intelligence System</div>
+            <h1 class="mb-1">Complete Analysis &amp; Downloadable Reports</h1>
+            <p class="subtitle mb-0">Concurrent LSTM forecasting, grounded Gemini company research, calibrated hybrid fusion, and PDF/JSON report generation.</p>
+        </div>
+    </header>
+
+    <main class="container my-4">
+        <div id="missingProfileBanner" class="alert alert-warning d-flex justify-content-between align-items-center d-none mb-3 py-2">
+            <div class="small">
+                <strong>Company Information Required:</strong> Upload a CSV dataset and submit the Company Information form before starting analysis.
+            </div>
+            <a href="upload.html" class="btn btn-sm btn-warning fw-semibold">Go to Dataset Upload</a>
+        </div>
+
+        <!-- Top Workspace Controls -->
+        <div class="fin-card mb-4">
+            <div class="fin-card-body">
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold mb-1">Selected Company</label>
+                        <div class="border rounded px-3 py-2 bg-light">
+                            <div id="analysisCompanyDisplay" class="fw-semibold text-navy small">Checking...</div>
+                            <div id="analysisIndustryDisplay" class="text-muted" style="font-size: 0.76rem;">—</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold mb-1">Active Dataset</label>
+                        <div class="border rounded px-3 py-2 bg-light">
+                            <div id="analysisDatasetDisplay" class="fw-semibold text-navy small text-truncate">—</div>
+                            <div id="analysisDatasetRange" class="text-muted" style="font-size: 0.76rem;">—</div>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="analysisHorizon" class="form-label small fw-semibold mb-1">Forecast Horizon</label>
+                        <select id="analysisHorizon" class="form-select form-select-sm">
+                            <option value="7" selected>7 Trading Days</option>
+                            <option value="15">15 Trading Days</option>
+                            <option value="30">30 Trading Days</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4 d-flex flex-column gap-2">
+                        <div class="d-flex flex-wrap gap-3 small">
+                            <div class="form-check mb-0">
+                                <input class="form-check-input" type="checkbox" id="forceRetrainCheck">
+                                <label class="form-check-label" for="forceRetrainCheck">Retrain LSTM</label>
+                            </div>
+                            <div class="form-check mb-0">
+                                <input class="form-check-input" type="checkbox" id="forceRefreshResearchCheck">
+                                <label class="form-check-label" for="forceRefreshResearchCheck">Refresh Gemini</label>
+                            </div>
+                        </div>
+                        <button id="startCompleteAnalysisBtn" type="button" class="btn btn-primary w-100">
+                            Start Complete Analysis
+                        </button>
+                    </div>
+                </div>
+                <div id="analysisStartAlert" class="d-none mt-3 mb-0"></div>
+            </div>
+        </div>
+
+        <!-- 5-Step Progress Workflow -->
+        <div class="workflow-stepper mb-4">
+            <div id="wfStep1" class="workflow-step">
+                <span class="step-num">1</span>
+                <div>
+                    <div class="fw-semibold">Dataset Validation</div>
+                    <div class="text-muted" style="font-size: 0.72rem;" id="wfStep1Text">Pending</div>
+                </div>
+            </div>
+            <div id="wfStep2" class="workflow-step">
+                <span class="step-num">2</span>
+                <div>
+                    <div class="fw-semibold">LSTM Forecasting</div>
+                    <div class="text-muted" style="font-size: 0.72rem;" id="wfStep2Text">Pending</div>
+                </div>
+            </div>
+            <div id="wfStep3" class="workflow-step">
+                <span class="step-num">3</span>
+                <div>
+                    <div class="fw-semibold">Gemini Research</div>
+                    <div class="text-muted" style="font-size: 0.72rem;" id="wfStep3Text">Pending</div>
+                </div>
+            </div>
+            <div id="wfStep4" class="workflow-step">
+                <span class="step-num">4</span>
+                <div>
+                    <div class="fw-semibold">Hybrid Prediction</div>
+                    <div class="text-muted" style="font-size: 0.72rem;" id="wfStep4Text">Pending</div>
+                </div>
+            </div>
+            <div id="wfStep5" class="workflow-step">
+                <span class="step-num">5</span>
+                <div>
+                    <div class="fw-semibold">Report Generation</div>
+                    <div class="text-muted" style="font-size: 0.72rem;" id="wfStep5Text">Pending</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Independent Pipeline Progress Cards -->
+        <div class="row g-3 mb-4">
+            <div class="col-lg-4">
+                <div class="fin-card h-100">
+                    <div class="fin-card-header">
+                        <h2 class="fin-card-title">LSTM Price Forecasting</h2>
+                        <span id="lstmPipeBadge" class="badge bg-secondary-subtle text-secondary">Idle</span>
+                    </div>
+                    <div class="fin-card-body">
+                        <div class="progress mb-2" style="height: 10px;">
+                            <div id="lstmPipeBar" class="progress-bar bg-primary" style="width: 0%;"></div>
+                        </div>
+                        <div class="small text-muted mb-2" id="lstmPipeTimes">Start: — | End: —</div>
+                        <ul id="lstmPipeSteps" class="list-group list-group-flush small mb-2"></ul>
+                        <div id="lstmPipeError" class="alert alert-danger py-2 px-2 small d-none mb-2"></div>
+                        <button id="retryLstmBtn" type="button" class="btn btn-outline-danger btn-sm w-100 d-none">Retry LSTM Pipeline</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <div class="fin-card h-100">
+                    <div class="fin-card-header">
+                        <h2 class="fin-card-title">Gemini Company Research</h2>
+                        <span id="researchPipeBadge" class="badge bg-secondary-subtle text-secondary">Idle</span>
+                    </div>
+                    <div class="fin-card-body">
+                        <div class="progress mb-2" style="height: 10px;">
+                            <div id="researchPipeBar" class="progress-bar bg-primary" style="width: 0%;"></div>
+                        </div>
+                        <div class="small text-muted mb-2" id="researchPipeTimes">Start: — | End: —</div>
+                        <ul id="researchPipeSteps" class="list-group list-group-flush small mb-2"></ul>
+                        <div id="researchPipeError" class="alert alert-danger py-2 px-2 small d-none mb-2"></div>
+                        <button id="retryResearchBtn" type="button" class="btn btn-outline-danger btn-sm w-100 d-none">Retry Gemini Research</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <div class="fin-card h-100">
+                    <div class="fin-card-header">
+                        <h2 class="fin-card-title">Hybrid Fusion &amp; Reports</h2>
+                        <span id="combinedPipeBadge" class="badge bg-secondary-subtle text-secondary">Pending</span>
+                    </div>
+                    <div class="fin-card-body">
+                        <div class="progress mb-2" style="height: 10px;">
+                            <div id="combinedPipeBar" class="progress-bar bg-primary" style="width: 0%;"></div>
+                        </div>
+                        <div class="small text-muted mb-2" id="combinedPipeTimes">Start: — | End: —</div>
+                        <ul id="combinedPipeSteps" class="list-group list-group-flush small mb-2"></ul>
+                        <div id="combinedPipeError" class="alert alert-danger py-2 px-2 small d-none mb-2"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Prominent Final Hybrid Prediction Section -->
+        <section id="hybridResultsSection" class="d-none mb-4">
+            <div class="fin-card">
+                <div class="fin-card-header flex-wrap gap-2">
+                    <div>
+                        <h2 class="fin-card-title">Final Hybrid Prediction (LSTM + Gemini Intelligence)</h2>
+                        <div id="hybridInfluenceText" class="small text-muted mt-1">—</div>
+                    </div>
+                    <span id="hybridCalibBadge" class="badge bg-secondary">—</span>
+                </div>
+                <div class="fin-card-body">
+                    <div class="row g-3 mb-4">
+                        <div class="col-6 col-md-4 col-xl-2">
+                            <div class="metric-card">
+                                <div class="metric-label">Latest Close</div>
+                                <div id="hybLatestClose" class="metric-value fs-5">—</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-4 col-xl-2">
+                            <div class="metric-card">
+                                <div class="metric-label">LSTM Predicted</div>
+                                <div id="hybLstmFinal" class="metric-value fs-5">—</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-4 col-xl-2">
+                            <div class="metric-card">
+                                <div class="metric-label">Hybrid Predicted</div>
+                                <div id="hybFinalPrice" class="metric-value fs-5 text-primary">—</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-4 col-xl-2">
+                            <div class="metric-card">
+                                <div class="metric-label">Expected Change</div>
+                                <div id="hybExpectedPct" class="metric-value fs-5">—</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-4 col-xl-2">
+                            <div class="metric-card">
+                                <div class="metric-label">Forecast Horizon</div>
+                                <div id="hybHorizonDisplay" class="metric-value fs-5">—</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-4 col-xl-2">
+                            <div class="metric-card">
+                                <div class="metric-label">95% Uncertainty</div>
+                                <div id="hybUncertaintyDisplay" class="metric-value fs-6">—</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Qualitative Assessment Summary + Forecast Comparison Chart -->
+                    <div class="row g-3 mb-4">
+                        <div class="col-lg-7">
+                            <div class="border rounded p-3 h-100">
+                                <div class="section-kicker mb-2">LSTM vs Hybrid Forecast Comparison</div>
+                                <div class="chart-container-sm">
+                                    <canvas id="analysisComparisonChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-5">
+                            <div class="border rounded p-3 h-100 bg-light small">
+                                <div class="section-kicker mb-2">Intelligence Assessments</div>
+                                <div class="mb-2">
+                                    <strong>Fundamental Assessment:</strong>
+                                    <div id="hybFundamentalText" class="text-muted mt-1">—</div>
+                                </div>
+                                <div class="mb-2">
+                                    <strong>Market Sentiment:</strong>
+                                    <div id="hybSentimentText" class="text-muted mt-1">—</div>
+                                </div>
+                                <div>
+                                    <strong>Risk Assessment:</strong>
+                                    <div id="hybRiskText" class="text-muted mt-1">—</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="section-kicker mb-2">Structured Gemini Intelligence Signals (0–100)</div>
+                    <div id="hybridSignalsGrid" class="row g-2 mb-4"></div>
+
+                    <div class="section-kicker mb-2">Day-by-Day Forecast Comparison</div>
+                    <div class="table-responsive mb-2">
+                        <table class="table table-sm table-hover table-finance mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Day</th>
+                                    <th>Date</th>
+                                    <th>LSTM Price</th>
+                                    <th>Hybrid Price</th>
+                                    <th>Difference</th>
+                                    <th>Expected %</th>
+                                    <th>95% Uncertainty Band</th>
+                                </tr>
+                            </thead>
+                            <tbody id="hybridForecastTableBody"></tbody>
+                        </table>
+                    </div>
+                    <div id="hybridDisclaimer" class="small text-muted fst-italic"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Three Downloadable Report Cards -->
+        <div class="section-kicker mb-2">Downloadable Reports</div>
+        <div class="row g-3 mb-4">
+            <div class="col-lg-4">
+                <div class="fin-card h-100">
+                    <div class="fin-card-header">
+                        <h3 class="fin-card-title">1. LSTM Prediction Report</h3>
+                        <span id="repLstmBadge" class="badge bg-secondary-subtle text-secondary">Not Ready</span>
+                    </div>
+                    <div class="fin-card-body d-flex flex-column justify-content-between">
+                        <div>
+                            <p class="small text-muted mb-2">Dataset preprocessing, LSTM architecture, evaluation metrics (MAE, RMSE, MAPE, R²), and future forecast table.</p>
+                            <div class="small text-muted mb-3">Created: <span id="repLstmTime">—</span></div>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <a id="dlLstmPdf" href="#" class="btn btn-primary btn-sm flex-fill disabled" target="_blank">Download PDF</a>
+                            <a id="dlLstmJson" href="#" class="btn btn-outline-secondary btn-sm flex-fill disabled" target="_blank">Download JSON</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <div class="fin-card h-100">
+                    <div class="fin-card-header">
+                        <h3 class="fin-card-title">2. Company &amp; Market Research Report</h3>
+                        <span id="repResearchBadge" class="badge bg-secondary-subtle text-secondary">Not Ready</span>
+                    </div>
+                    <div class="fin-card-body d-flex flex-column justify-content-between">
+                        <div>
+                            <p class="small text-muted mb-2">Financial statements, valuation, industry trends, company developments, risk audit, and verified source links.</p>
+                            <div class="small text-muted mb-3">Created: <span id="repResearchTime">—</span></div>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <a id="dlResearchPdf" href="#" class="btn btn-primary btn-sm flex-fill disabled" target="_blank">Download PDF</a>
+                            <a id="dlResearchJson" href="#" class="btn btn-outline-secondary btn-sm flex-fill disabled" target="_blank">Download JSON</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <div class="fin-card h-100">
+                    <div class="fin-card-header">
+                        <h3 class="fin-card-title">3. Combined Hybrid AI Analysis Report</h3>
+                        <span id="repCombinedBadge" class="badge bg-secondary-subtle text-secondary">Not Ready</span>
+                    </div>
+                    <div class="fin-card-body d-flex flex-column justify-content-between">
+                        <div>
+                            <p class="small text-muted mb-2">Executive synthesis, structured signals (0–100), calibrated hybrid vs. LSTM forecast comparison, and conclusion.</p>
+                            <div class="small text-muted mb-3">Created: <span id="repCombinedTime">—</span></div>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <a id="dlCombinedPdf" href="#" class="btn btn-primary btn-sm flex-fill disabled" target="_blank">Download PDF</a>
+                            <a id="dlCombinedJson" href="#" class="btn btn-outline-secondary btn-sm flex-fill disabled" target="_blank">Download JSON</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Previous Analysis Runs -->
+        <div class="fin-card">
+            <div class="fin-card-header">
+                <h2 class="fin-card-title">Previous Analysis Runs</h2>
+                <span class="small text-muted">Reload completed reports without rerunning</span>
+            </div>
+            <div class="fin-card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover table-finance mb-0">
+                        <thead>
+                            <tr>
+                                <th>Analysis ID</th>
+                                <th>Dataset</th>
+                                <th>Horizon</th>
+                                <th>Status</th>
+                                <th>Created</th>
+                                <th class="text-end">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="previousRunsBody">
+                            <tr><td colspan="6" class="text-center text-muted py-3">Loading previous runs...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="app-footer">
+        <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span>AI-Powered Stock Price Prediction and Market Intelligence System</span>
+            <span>Reports preserved per unique Analysis ID</span>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script src="js/app.js"></script>
+    <script src="js/analysis.js"></script>
+</body>
+</html>

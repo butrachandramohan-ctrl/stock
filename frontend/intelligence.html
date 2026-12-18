@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock Market Intelligence — Equity Research Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="css/style.css" rel="stylesheet">
+</head>
+<body data-page="intelligence">
+    <nav class="navbar navbar-expand-lg navbar-dark navbar-finance">
+        <div class="container">
+            <a class="navbar-brand d-flex align-items-center gap-2 fw-semibold" href="index.html">
+                <span class="brand-mark">TS</span>
+                <span>Market Intelligence</span>
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="mainNav">
+                <ul class="navbar-nav me-auto ms-lg-4 gap-1">
+                    <li class="nav-item"><a class="nav-link" href="index.html">Dashboard</a></li>
+                    <li class="nav-item"><a class="nav-link" href="upload.html">Upload &amp; Process</a></li>
+                    <li class="nav-item"><a class="nav-link" href="dataset.html">Dataset Explorer</a></li>
+                    <li class="nav-item"><a class="nav-link" href="predictions.html">LSTM Predictions</a></li>
+                    <li class="nav-item"><a class="nav-link active" href="intelligence.html">Market Intelligence</a></li>
+                    <li class="nav-item"><a class="nav-link" href="analysis.html">Complete Analysis</a></li>
+                </ul>
+                <span class="api-status-pill">
+                    <span id="apiStatusDot" class="status-dot"></span>
+                    <span id="apiStatusText">Checking API...</span>
+                </span>
+            </div>
+        </div>
+    </nav>
+
+    <header class="page-header">
+        <div class="container">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <span class="badge bg-primary">Equity Research Engine</span>
+                        <span class="small text-white-50">Fundamentals, Valuation, Technicals, Peers &amp; LSTM Context</span>
+                    </div>
+                    <h1 id="intelPageTitle" class="h3 fw-bold mb-1">Stock Research Dashboard</h1>
+                    <p id="intelPageSubtitle" class="subtitle mb-0">Evidence-based trader research combining company fundamentals, technical indicators, and LSTM forecasts.</p>
+                </div>
+                <div class="text-md-end">
+                    <span id="geminiConfigBadge" class="badge bg-secondary-subtle text-dark px-3 py-2">Checking Gemini...</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container my-4">
+        <!-- Control Bar -->
+        <div class="fin-card mb-4">
+            <div class="fin-card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                    <div>
+                        <div class="small text-muted">Research Controls &amp; Export</div>
+                        <div id="intelMetaText" class="small fw-medium text-dark mt-1">No intelligence report generated yet.</div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button id="runResearchBtn" type="button" class="btn btn-outline-primary btn-sm px-3 fw-semibold">Run Company Research</button>
+                        <button id="runAnalyzeBtn" type="button" class="btn btn-primary btn-sm px-3 fw-semibold">Generate Research Report</button>
+                        <a id="dlResearchReportPdf" href="#" class="btn btn-outline-secondary btn-sm px-3 disabled">Download PDF</a>
+                        <a id="dlResearchReportJson" href="#" class="btn btn-outline-secondary btn-sm px-3 disabled">Download JSON</a>
+                    </div>
+                </div>
+                <div id="intelJobAlert" class="d-none"></div>
+            </div>
+        </div>
+
+        <!-- Empty State -->
+        <section id="intelEmptyState" class="empty-state">
+            <div class="mx-auto" style="max-width: 580px;">
+                <h2 id="intelEmptyTitle" class="h4 fw-bold mb-2">Generate Company Stock Research</h2>
+                <p id="intelEmptyDesc" class="text-muted mb-0">
+                    Click <strong>Generate Research Report</strong> above to research financial statements, P&amp;L, balance sheet,
+                    cash flow, valuation, peers, news, technical indicators, and LSTM forecast context.
+                </p>
+            </div>
+        </section>
+
+        <!-- Tabbed Stock Research Dashboard -->
+        <div id="intelReportContent" class="d-none">
+            <ul class="nav nav-pills mb-3 gap-1 flex-wrap" id="intelTabs" role="tablist">
+                <li class="nav-item"><button class="nav-link active btn-sm" data-bs-toggle="pill" data-bs-target="#tab-exec" type="button">Executive &amp; Conclusion</button></li>
+                <li class="nav-item"><button class="nav-link btn-sm" data-bs-toggle="pill" data-bs-target="#tab-fin" type="button">Financials &amp; P&amp;L</button></li>
+                <li class="nav-item"><button class="nav-link btn-sm" data-bs-toggle="pill" data-bs-target="#tab-bs" type="button">Balance Sheet &amp; Cash Flow</button></li>
+                <li class="nav-item"><button class="nav-link btn-sm" data-bs-toggle="pill" data-bs-target="#tab-val" type="button">Valuation &amp; Peers</button></li>
+                <li class="nav-item"><button class="nav-link btn-sm" data-bs-toggle="pill" data-bs-target="#tab-tech" type="button">Technical Analysis</button></li>
+                <li class="nav-item"><button class="nav-link btn-sm" data-bs-toggle="pill" data-bs-target="#tab-ind" type="button">Industry &amp; News</button></li>
+                <li class="nav-item"><button class="nav-link btn-sm" data-bs-toggle="pill" data-bs-target="#tab-lstm" type="button">LSTM &amp; Risks</button></li>
+                <li class="nav-item"><button class="nav-link btn-sm" data-bs-toggle="pill" data-bs-target="#tab-src" type="button">Sources &amp; Quality</button></li>
+            </ul>
+
+            <div class="tab-content">
+                <!-- Tab 1: Executive Summary & Trader Conclusion -->
+                <div class="tab-pane fade show active" id="tab-exec">
+                    <div class="fin-card mb-4">
+                        <div class="fin-card-header">
+                            <h2 class="fin-card-title">Executive Research Summary &amp; Trader Conclusion</h2>
+                            <span id="overviewCompanyBadge" class="badge badge-soft-success">—</span>
+                        </div>
+                        <div class="fin-card-body">
+                            <p id="reportOverallOutlook" class="mb-2"></p>
+                            <div class="small text-muted mb-3">
+                                <strong>As Of:</strong> <span id="reportInfoAsOf">—</span>
+                                &bull; <strong>Generated:</strong> <span id="reportGeneratedAt">—</span>
+                                &bull; <strong>Model:</strong> <span id="reportModelUsed">—</span>
+                            </div>
+                            <div id="traderConclusionBox" class="row g-3 small"></div>
+                        </div>
+                    </div>
+                    <div class="row g-4">
+                        <div class="col-lg-6">
+                            <div class="fin-card h-100">
+                                <div class="fin-card-header"><h3 class="fin-card-title">Company Business Overview</h3></div>
+                                <div class="fin-card-body small">
+                                    <p id="overviewPositionSummary" class="mb-2"></p>
+                                    <div class="mb-2"><strong>Segments:</strong> <span id="overviewSegments">—</span></div>
+                                    <div><strong>Key Developments:</strong> <span id="overviewDevelopments">—</span></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-6">
+                            <div class="fin-card h-100">
+                                <div class="fin-card-header"><h3 class="fin-card-title">Positive &amp; Negative Catalysts</h3></div>
+                                <div class="fin-card-body small">
+                                    <ul id="positiveFactorsList" class="list-group list-group-flush mb-2"></ul>
+                                    <ul id="negativeFactorsList" class="list-group list-group-flush"></ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab 2: Financials & P&L -->
+                <div class="tab-pane fade" id="tab-fin">
+                    <div class="row g-4">
+                        <div class="col-lg-6">
+                            <div class="fin-card h-100">
+                                <div class="fin-card-header">
+                                    <h3 class="fin-card-title">Financial Performance</h3>
+                                    <span id="finReportingPeriod" class="badge badge-soft-blue">—</span>
+                                </div>
+                                <div class="fin-card-body">
+                                    <div class="row g-2 small mb-2">
+                                        <div class="col-6"><div class="p-2 bg-light border rounded"><div class="text-muted">Revenue</div><div id="finRevenue" class="fw-bold">—</div></div></div>
+                                        <div class="col-6"><div class="p-2 bg-light border rounded"><div class="text-muted">Net Profit / Loss</div><div id="finNetProfit" class="fw-bold">—</div></div></div>
+                                        <div class="col-6"><div class="p-2 bg-light border rounded"><div class="text-muted">EBITDA</div><div id="finEbitda" class="fw-bold">—</div></div></div>
+                                        <div class="col-6"><div class="p-2 bg-light border rounded"><div class="text-muted">Debt &amp; Cash Flow</div><div id="finDebtCash" class="fw-bold">—</div></div></div>
+                                    </div>
+                                    <p id="finAssessment" class="small text-muted mb-0"></p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-6">
+                            <div class="fin-card h-100">
+                                <div class="fin-card-header"><h3 class="fin-card-title">Profit &amp; Loss Breakdown</h3></div>
+                                <div id="pnlBox" class="fin-card-body small">—</div>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <div class="fin-card">
+                                <div class="fin-card-header">
+                                    <h3 class="fin-card-title">Extracted Financial Statement Metrics</h3>
+                                    <a id="finSourceLink" href="#" target="_blank" rel="noopener noreferrer" class="small text-decoration-none d-none">View Source &rarr;</a>
+                                </div>
+                                <div class="fin-card-body p-0">
+                                    <div class="table-responsive">
+                                        <table class="table table-sm table-hover table-finance mb-0">
+                                            <thead>
+                                                <tr>
+                                                    <th>Metric</th>
+                                                    <th class="text-end">Current Value</th>
+                                                    <th class="text-end">Previous Period</th>
+                                                    <th class="text-end">Growth %</th>
+                                                    <th>Period</th>
+                                                    <th>Basis</th>
+                                                    <th>Verification</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="structuredMetricsBody">
+                                                <tr><td colspan="7" class="text-center text-muted py-3">No extracted metrics available.</td></tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab 3: Balance Sheet & Cash Flow -->
+                <div class="tab-pane fade" id="tab-bs">
+                    <div class="row g-4">
+                        <div class="col-lg-6">
+                            <div class="fin-card h-100">
+                                <div class="fin-card-header"><h3 class="fin-card-title">Balance Sheet &amp; Debt Health</h3></div>
+                                <div id="balanceSheetBox" class="fin-card-body small">—</div>
+                            </div>
+                        </div>
+                        <div class="col-lg-6">
+                            <div class="fin-card h-100">
+                                <div class="fin-card-header"><h3 class="fin-card-title">Cash Flow Analysis</h3></div>
+                                <div id="cashFlowBox" class="fin-card-body small">—</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab 4: Valuation & Competitor Comparison -->
+                <div class="tab-pane fade" id="tab-val">
+                    <div class="row g-4">
+                        <div class="col-lg-5">
+                            <div class="fin-card h-100">
+                                <div class="fin-card-header"><h3 class="fin-card-title">Stock Valuation</h3></div>
+                                <div id="valuationBox" class="fin-card-body small">—</div>
+                            </div>
+                        </div>
+                        <div class="col-lg-7">
+                            <div class="fin-card h-100">
+                                <div class="fin-card-header"><h3 class="fin-card-title">Peer &amp; Competitor Comparison</h3></div>
+                                <div class="fin-card-body p-0">
+                                    <div class="table-responsive">
+                                        <table class="table table-sm table-hover table-finance mb-0">
+                                            <thead><tr><th>Competitor</th><th>MCap</th><th>P/E</th><th>Rev Growth</th><th>Margin</th><th>ROE</th><th>D/E</th></tr></thead>
+                                            <tbody id="competitorsBody"></tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab 5: Technical Analysis -->
+                <div class="tab-pane fade" id="tab-tech">
+                    <div class="row g-4">
+                        <div class="col-lg-4">
+                            <div class="fin-card h-100">
+                                <div class="fin-card-header"><h3 class="fin-card-title">Technical Signals (Uploaded CSV)</h3></div>
+                                <div id="technicalSummaryBox" class="fin-card-body small">—</div>
+                            </div>
+                        </div>
+                        <div class="col-lg-8">
+                            <div class="fin-card h-100">
+                                <div class="fin-card-header"><h3 class="fin-card-title">Historical Price, SMA 20 &amp; SMA 50</h3></div>
+                                <div class="fin-card-body">
+                                    <div class="chart-container"><canvas id="intelTechChart"></canvas></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab 6: Industry & News -->
+                <div class="tab-pane fade" id="tab-ind">
+                    <div class="row g-4">
+                        <div class="col-lg-6">
+                            <div class="fin-card h-100">
+                                <div class="fin-card-header"><h3 class="fin-card-title">Industry, Input Costs &amp; Macro</h3></div>
+                                <div class="fin-card-body small">
+                                    <p><strong>Domestic Market:</strong> <span id="indIndian">—</span></p>
+                                    <p><strong>Global Market:</strong> <span id="indGlobal">—</span></p>
+                                    <p><strong>Policy &amp; Competition:</strong> <span id="indPolicy">—</span></p>
+                                    <p><strong>Key Inputs &amp; Commodities:</strong> <span id="rawMaterials">—</span></p>
+                                    <p><strong>Cost Pressure:</strong> <span id="rawCostPressure">—</span></p>
+                                    <p class="mb-0"><strong>Macro, Rates &amp; Trade:</strong> <span id="globalMacro">—</span></p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-6">
+                            <div class="fin-card h-100">
+                                <div class="fin-card-header"><h3 class="fin-card-title">Company News &amp; Announcements</h3></div>
+                                <div id="companyNewsList" class="fin-card-body small"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab 7: LSTM & Risks -->
+                <div class="tab-pane fade" id="tab-lstm">
+                    <div class="fin-card mb-4">
+                        <div class="fin-card-header">
+                            <h3 class="fin-card-title">LSTM Forecast Interpretation (Unmodified Step 2 Numbers)</h3>
+                        </div>
+                        <div class="fin-card-body">
+                            <div class="row g-4">
+                                <div class="col-lg-5"><div class="p-3 bg-light border rounded small h-100"><div class="fw-semibold mb-2">Actual Step 2 LSTM Snapshot</div><div id="lstmSnapshotBox">—</div></div></div>
+                                <div class="col-lg-7 small">
+                                    <p><strong>Interpretation:</strong> <span id="lstmInterpretation">—</span></p>
+                                    <p><strong>Alignment / Divergence:</strong> <span id="lstmAlignment">—</span></p>
+                                    <ul id="lstmCaveatsList" class="mb-0"></ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="fin-card">
+                        <div class="fin-card-header"><h3 class="fin-card-title">Risk Assessment</h3></div>
+                        <div id="riskAssessmentList" class="fin-card-body small"></div>
+                    </div>
+                </div>
+
+                <!-- Tab 8: Sources & Data Quality -->
+                <div class="tab-pane fade" id="tab-src">
+                    <div class="fin-card">
+                        <div class="fin-card-header"><h3 class="fin-card-title">Source Transparency &amp; Evidence Limitations</h3></div>
+                        <div class="fin-card-body">
+                            <div class="mb-3 small"><strong>Limitations &amp; Information Gaps:</strong><ul id="limitationsList" class="mt-1 mb-0"></ul></div>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-hover table-finance mb-0">
+                                    <thead><tr><th>Source</th><th>Published Date</th><th>Verification</th><th>Freshness</th></tr></thead>
+                                    <tbody id="sourcesTableBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="app-footer">
+        <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span>Stock Market Intelligence Platform &mdash; Equity Research Dashboard</span>
+            <span>Research assistance only &mdash; not personalized financial advice</span>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script src="js/app.js"></script>
+    <script src="js/intelligence.js"></script>
+</body>
+</html>

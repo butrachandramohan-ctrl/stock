@@ -1,0 +1,552 @@
+/* AI-Powered Stock Price Prediction and Market Intelligence System — Fintech Design System */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+:root {
+    --bg-page: #F5F7FB;
+    --bg-card: #FFFFFF;
+    --navy-950: #0B1220;
+    --navy-900: #0B1220;
+    --navy-800: #14243A;
+    --blue-600: #2563EB;
+    --blue-500: #3B82F6;
+    --blue-100: #DBEAFE;
+    --blue-50: #EFF6FF;
+    --teal-500: #14B8A6;
+    --teal-50: #F0FDFA;
+    --green-600: #16A34A;
+    --red-600: #DC2626;
+    --warning: #B45309;
+    --text-main: #172033;
+    --text-muted: #64748B;
+    --border-color: #E2E8F0;
+    --slate-100: #F1F5F9;
+    --white: #FFFFFF;
+    --radius-card: 12px;
+    --shadow-card: 0 1px 2px rgba(11, 18, 32, 0.05), 0 2px 8px rgba(11, 18, 32, 0.03);
+}
+
+body {
+    background-color: var(--bg-page);
+    color: var(--text-main);
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+.text-navy {
+    color: var(--navy-900);
+}
+
+.text-positive {
+    color: var(--green-600) !important;
+}
+
+.text-negative {
+    color: var(--red-600) !important;
+}
+
+/* Compact Top Navigation */
+.navbar-finance {
+    background-color: var(--navy-900);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 0.5rem 0;
+}
+
+.brand-mark {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background-color: var(--blue-600);
+    color: var(--white);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.8rem;
+    letter-spacing: -0.02em;
+    flex-shrink: 0;
+}
+
+.brand-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--white);
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+}
+
+.brand-divider {
+    width: 1px;
+    height: 20px;
+    background-color: rgba(255, 255, 255, 0.22);
+    margin: 0 0.25rem;
+}
+
+.navbar-finance .nav-link {
+    color: rgba(255, 255, 255, 0.78);
+    font-weight: 500;
+    font-size: 0.82rem;
+    padding: 0.45rem 0.8rem;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    line-height: 1.2;
+    transition: background-color 0.15s ease, color 0.15s ease;
+    white-space: nowrap;
+}
+
+.navbar-finance .nav-link:hover {
+    color: var(--white);
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.navbar-finance .nav-link.active {
+    color: var(--white);
+    background-color: var(--blue-600);
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+}
+
+.api-status-pill {
+    font-size: 0.76rem;
+    font-weight: 600;
+    padding: 0.3rem 0.75rem;
+    border-radius: 999px;
+    background-color: rgba(22, 163, 74, 0.14);
+    border: 1px solid rgba(34, 197, 94, 0.38);
+    color: #E2FBE8;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    white-space: nowrap;
+}
+
+.status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background-color: #94A3B8;
+}
+
+.status-dot.online {
+    background-color: var(--green-600);
+    box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.25);
+}
+
+.status-dot.offline {
+    background-color: var(--red-600);
+}
+
+/* Compact Page Header / Hero */
+.page-header {
+    background-color: var(--navy-800);
+    color: var(--white);
+    padding: 1.125rem 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.page-header h1 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+}
+
+.page-header .subtitle {
+    color: rgba(255, 255, 255, 0.74);
+    font-size: 0.85rem;
+}
+
+.hero-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.82);
+}
+
+.hero-kicker::before {
+    content: "";
+    width: 3px;
+    height: 13px;
+    border-radius: 2px;
+    background-color: var(--teal-500);
+    display: inline-block;
+}
+
+/* Dashboard Hero Showcase Banner */
+.dashboard-showcase {
+    position: relative;
+    background-image:
+        linear-gradient(90deg, rgba(245, 247, 251, 0.55) 0%, rgba(245, 247, 251, 0.15) 55%, rgba(245, 247, 251, 0.05) 100%),
+        url("../img/dashboard-bg.jpg");
+    background-size: cover;
+    background-position: center center;
+    min-height: 360px;
+    border-bottom: 1px solid var(--border-color);
+    padding: 1.5rem 0;
+}
+
+.floating-kpi-card {
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(6px);
+    border: 1px solid rgba(226, 232, 240, 0.9);
+    border-radius: 12px;
+    box-shadow: 0 4px 16px rgba(11, 18, 32, 0.08);
+    padding: 0.85rem 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 185px;
+}
+
+.kpi-icon-box {
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.kpi-icon-blue {
+    background-color: #DBEAFE;
+    color: #2563EB;
+}
+
+.kpi-icon-teal {
+    background-color: #CCFBF1;
+    color: #0D9488;
+}
+
+.kpi-icon-indigo {
+    background-color: #E0E7FF;
+    color: #4F46E5;
+}
+
+/* Cards */
+.fin-card {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+}
+
+.fin-card-header {
+    padding: 0.875rem 1.125rem;
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.fin-card-title {
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--navy-900);
+    margin: 0;
+}
+
+.fin-card-body {
+    padding: 1.125rem;
+}
+
+/* KPI Metric Cards */
+.metric-card {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+    padding: 0.875rem 1rem;
+    height: 100%;
+}
+
+.metric-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    margin-bottom: 0.25rem;
+}
+
+.metric-value {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--navy-900);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+}
+
+.metric-sub {
+    font-size: 0.76rem;
+    color: var(--text-muted);
+    margin-top: 0.2rem;
+}
+
+/* Section Headers */
+.section-kicker {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+}
+
+/* Buttons */
+.btn {
+    font-weight: 500;
+    border-radius: 8px;
+}
+
+.btn-primary {
+    background-color: var(--blue-600);
+    border-color: var(--blue-600);
+}
+
+.btn-primary:hover {
+    background-color: #1D4ED8;
+    border-color: #1D4ED8;
+}
+
+.btn-teal {
+    background-color: var(--teal-500);
+    border-color: var(--teal-500);
+    color: var(--white);
+}
+
+.btn-teal:hover {
+    background-color: #0D9488;
+    border-color: #0D9488;
+    color: var(--white);
+}
+
+/* Drag & Drop Zone */
+.upload-dropzone {
+    border: 2px dashed #CBD5E1;
+    border-radius: var(--radius-card);
+    background-color: var(--bg-page);
+    padding: 2rem 1.25rem;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.upload-dropzone:hover,
+.upload-dropzone.dragover {
+    border-color: var(--blue-600);
+    background-color: var(--blue-50);
+}
+
+.upload-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    background-color: var(--blue-100);
+    color: var(--blue-600);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 0.75rem;
+}
+
+/* Badges */
+.badge-soft-blue {
+    background-color: var(--blue-50);
+    color: var(--blue-600);
+    border: 1px solid var(--blue-100);
+    font-weight: 600;
+}
+
+.badge-soft-teal {
+    background-color: var(--teal-50);
+    color: #0F766E;
+    border: 1px solid #99F6E4;
+    font-weight: 600;
+}
+
+.badge-soft-success {
+    background-color: #F0FDF4;
+    color: var(--green-600);
+    border: 1px solid #BBF7D0;
+    font-weight: 600;
+}
+
+.badge-soft-warning {
+    background-color: #FFFBEB;
+    color: var(--warning);
+    border: 1px solid #FDE68A;
+    font-weight: 600;
+}
+
+.badge-soft-danger {
+    background-color: #FEF2F2;
+    color: var(--red-600);
+    border: 1px solid #FECACA;
+    font-weight: 600;
+}
+
+/* Compact Tables */
+.table-finance thead th {
+    background-color: var(--slate-100);
+    color: var(--navy-900);
+    font-size: 0.74rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    border-bottom: 1px solid var(--border-color);
+    padding: 0.55rem 0.75rem;
+    white-space: nowrap;
+}
+
+.table-finance tbody td {
+    font-size: 0.84rem;
+    padding: 0.55rem 0.75rem;
+    vertical-align: middle;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    border-color: var(--border-color);
+}
+
+/* Charts */
+.chart-container {
+    position: relative;
+    height: 320px;
+    width: 100%;
+}
+
+.chart-container-lg {
+    position: relative;
+    height: 360px;
+    width: 100%;
+}
+
+.chart-container-sm {
+    position: relative;
+    height: 240px;
+    width: 100%;
+}
+
+/* 5-Step Workflow Bar */
+.workflow-stepper {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.5rem;
+}
+
+.workflow-step {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 0.65rem 0.75rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+}
+
+.workflow-step.is-running {
+    border-color: var(--blue-600);
+    background-color: var(--blue-50);
+}
+
+.workflow-step.is-completed {
+    border-color: #BBF7D0;
+    background-color: #F0FDF4;
+}
+
+.workflow-step.is-failed {
+    border-color: #FECACA;
+    background-color: #FEF2F2;
+}
+
+.step-num {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: var(--slate-100);
+    color: var(--navy-900);
+    font-weight: 700;
+    font-size: 0.75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.workflow-step.is-running .step-num {
+    background: var(--blue-600);
+    color: var(--white);
+}
+
+.workflow-step.is-completed .step-num {
+    background: var(--green-600);
+    color: var(--white);
+}
+
+.workflow-step.is-failed .step-num {
+    background: var(--red-600);
+    color: var(--white);
+}
+
+/* Empty State */
+.empty-state {
+    background-color: var(--bg-card);
+    border: 1px dashed #CBD5E1;
+    border-radius: var(--radius-card);
+    padding: 2.5rem 1.5rem;
+    text-align: center;
+}
+
+/* Footer */
+.app-footer {
+    margin-top: auto;
+    border-top: 1px solid var(--border-color);
+    background-color: var(--bg-card);
+    padding: 0.875rem 0;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+/* Searchable Dropdown (Tom Select Bootstrap 5 Polish) */
+.ts-wrapper.form-select,
+.ts-wrapper.single .ts-control {
+    min-height: 31px;
+    padding: 0.25rem 2rem 0.25rem 0.5rem;
+    font-size: 0.875rem;
+    border-radius: 8px;
+    border-color: var(--border-color);
+}
+
+.ts-dropdown {
+    font-size: 0.875rem;
+    border-color: var(--border-color);
+    box-shadow: var(--shadow-card);
+    z-index: 1050;
+}
+
+.ts-dropdown .active {
+    background-color: var(--blue-50);
+    color: var(--navy-900);
+}
+
+@media (max-width: 991.98px) {
+    .workflow-stepper {
+        grid-template-columns: 1fr;
+    }
+    .chart-container-lg {
+        height: 290px;
+    }
+}
